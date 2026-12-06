@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบติดตามผลการเรียน 0, ร, มส, มผ | งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ</title>
+    <link id="app-favicon" rel="icon" href="">
+    <link id="app-apple-icon" rel="apple-touch-icon" href="">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Font: Prompt for clean, cute Thai typography -->
@@ -650,7 +652,7 @@
                                     ใช้ค่าเริ่มต้น
                                 </button>
                             </div>
-                            <p class="text-[11px] text-slate-400">รองรับ PNG, JPG จะแสดงบนหัวเว็บและโปสเตอร์</p>
+                            <p class="text-[11px] text-slate-400">รองรับรูปจากมือถือและคอม (ย่อขนาดอัตโนมัติ แสดงทันทีบนหัวเว็บและโปสเตอร์)</p>
                         </div>
                     </div>
                 </div>
@@ -1158,8 +1160,9 @@
                     updateCloudBadge('ok', 'บันทึก Sheets แล้ว' + timeNote);
                     if (showFeedback) showToast('บันทึกข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว', '☁️');
                 } else {
+                    const errMsg = (res && res.message) ? res.message : 'บันทึกขึ้น Sheets ไม่สำเร็จ';
                     updateCloudBadge('error', 'บันทึก Sheets ไม่สำเร็จ');
-                    if (showFeedback) showToast((res && res.message) || 'บันทึกขึ้น Sheets ไม่สำเร็จ', '⚠️');
+                    showToast(errMsg, '⚠️');
                 }
             };
 
@@ -1174,14 +1177,21 @@
                     .withFailureHandler(handleError)
                     .saveAppData(payload);
             } else {
-                // Use text/plain to avoid CORS preflight with Google Apps Script Web App
+                // Use text/plain + redirect follow to work smoothly with Google Apps Script Web App
                 fetch(url, {
                     method: 'POST',
+                    redirect: 'follow',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 })
-                    .then((r) => r.json())
-                    .then(handleSuccess)
+                    .then((r) => r.text())
+                    .then((txt) => {
+                        try {
+                            handleSuccess(JSON.parse(txt));
+                        } catch (e) {
+                            handleError();
+                        }
+                    })
                     .catch(handleError);
             }
         }
@@ -1582,15 +1592,21 @@
             const headerImg = document.getElementById('header-custom-icon');
             const headerSvg = document.getElementById('header-default-icon');
             const posterImg = document.getElementById('poster-custom-icon');
+            const favicon = document.getElementById('app-favicon');
+            const appleIcon = document.getElementById('app-apple-icon');
 
             if (appState.customIcon) {
                 if (headerImg) { headerImg.src = appState.customIcon; headerImg.classList.remove('hidden'); }
                 if (headerSvg) headerSvg.classList.add('hidden');
                 if (posterImg) { posterImg.src = appState.customIcon; posterImg.classList.remove('hidden'); }
+                if (favicon) favicon.href = appState.customIcon;
+                if (appleIcon) appleIcon.href = appState.customIcon;
             } else {
-                if (headerImg) { headerImg.src = ''; headerImg.classList.add('hidden'); }
+                if (headerImg) { headerImg.removeAttribute('src'); headerImg.classList.add('hidden'); }
                 if (headerSvg) headerSvg.classList.remove('hidden');
-                if (posterImg) { posterImg.src = ''; posterImg.classList.add('hidden'); }
+                if (posterImg) { posterImg.removeAttribute('src'); posterImg.classList.add('hidden'); }
+                if (favicon) favicon.removeAttribute('href');
+                if (appleIcon) appleIcon.removeAttribute('href');
             }
         }
 
@@ -1602,24 +1618,67 @@
             }
         }
 
+        function compressIconImage(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const size = 160;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+
+                    // Center-crop image into a clean square for both desktop & mobile icons
+                    const minSide = Math.min(img.width, img.height);
+                    const sx = (img.width - minSide) / 2;
+                    const sy = (img.height - minSide) / 2;
+                    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+                    // Export compact data URL so it syncs fast to Google Sheets & localStorage
+                    const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                    let dataUrl = canvas.toDataURL(mimeType, 0.82);
+                    if (dataUrl.length > 35000) {
+                        dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    }
+                    callback(dataUrl);
+                };
+                img.onerror = () => showToast('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ กรุณาลองรูปอื่น', '⚠️');
+                img.src = e.target.result;
+            };
+            reader.onerror = () => showToast('เกิดข้อผิดพลาดในการอ่านไฟล์รูปภาพ', '⚠️');
+            reader.readAsDataURL(file);
+        }
+
         function handleIconFileSelect(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-            if (file.size > 2 * 1024 * 1024) {
-                showToast('ไฟล์รูปใหญ่เกินไป (กรุณาเลือกไม่เกิน 2MB)', '⚠️');
+            if (!file.type || !file.type.startsWith('image/')) {
+                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น (PNG, JPG, WebP)', '⚠️');
+                event.target.value = '';
                 return;
             }
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                tempUploadedIcon = e.target.result;
-                updateSettingsIconPreview(tempUploadedIcon);
-            };
-            reader.readAsDataURL(file);
+
+            showToast('กำลังปรับขนาดและอัปเดตไอคอน...', '🖼️');
+            compressIconImage(file, (compressedDataUrl) => {
+                tempUploadedIcon = compressedDataUrl;
+                appState.customIcon = compressedDataUrl;
+                updateSettingsIconPreview(compressedDataUrl);
+                renderCustomIcon();
+                saveState();
+                showToast('อัปโหลดและแสดงรูปไอคอนใหม่เรียบร้อยแล้ว!', '✅');
+            });
+            // Reset input so re-selecting the same image on mobile/desktop still triggers onchange
+            event.target.value = '';
         }
 
         function clearCustomIcon() {
             tempUploadedIcon = '';
+            appState.customIcon = '';
             updateSettingsIconPreview('');
+            renderCustomIcon();
+            saveState();
+            showToast('เปลี่ยนกลับเป็นไอคอนค่าเริ่มต้นแล้ว', '🎓');
         }
 
         function updateSettingsIconPreview(src) {
@@ -1629,7 +1688,7 @@
                 if (preview) { preview.src = src; preview.classList.remove('hidden'); }
                 if (placeholder) placeholder.classList.add('hidden');
             } else {
-                if (preview) { preview.src = ''; preview.classList.add('hidden'); }
+                if (preview) { preview.removeAttribute('src'); preview.classList.add('hidden'); }
                 if (placeholder) placeholder.classList.remove('hidden');
             }
         }
@@ -2447,6 +2506,9 @@
             if (!isAdmin) return;
             const list = loadArchives();
             const school = getSchoolSummary();
+            const stateCopy = JSON.parse(JSON.stringify(appState));
+            // Avoid duplicating base64 icon in every archive snapshot to keep Google Sheets fast
+            stateCopy.customIcon = '';
             const snapshot = {
                 id: 'arc_' + Date.now(),
                 savedAt: new Date().toLocaleString('th-TH'),
@@ -2455,7 +2517,7 @@
                 weekLabel: appState.weekLabel,
                 dateText: appState.dateText,
                 totalStudents: school.allTotal,
-                data: JSON.parse(JSON.stringify(appState))
+                data: stateCopy
             };
             list.unshift(snapshot);
             saveArchives(list, snapshot);
@@ -2501,7 +2563,11 @@
             const list = loadArchives();
             const found = list.find((item) => item.id === id);
             if (!found || !found.data) return;
+            const currentIcon = appState.customIcon || '';
             appState = mergeWithDefaultState(found.data);
+            if (!appState.customIcon && currentIcon) {
+                appState.customIcon = currentIcon;
+            }
             applyTheme(appState.theme);
             saveState();
             closeModal('export-modal');
