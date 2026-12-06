@@ -14,6 +14,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- html2canvas for saving cute infographic image -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Chart.js for interactive semester & academic year comparison charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -219,6 +221,11 @@
 
             <!-- Action Buttons -->
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <!-- Comparison Chart Page Toggle Button -->
+                <button id="btn-nav-comparison" onclick="toggleComparisonView()" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs sm:text-sm font-medium shadow-sm transition cursor-pointer" title="เปิดหน้ากราฟเปรียบเทียบรายเทอมและรายปีการศึกษา">
+                    <span id="nav-comp-icon">📈</span>
+                    <span id="nav-comp-text">กราฟเปรียบเทียบ</span>
+                </button>
                 <!-- Theme Quick Picker Button -->
                 <button onclick="openThemeModal()" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border theme-border text-slate-700 text-xs sm:text-sm font-medium shadow-xs transition cursor-pointer" title="เปลี่ยนธีมสีแอป">
                     <span>🎨</span>
@@ -252,6 +259,11 @@
 
     <!-- Main Content Container -->
     <main class="max-w-6xl w-full mx-auto px-4 py-5 flex-1">
+
+        <!-- ======================================================= -->
+        <!-- VIEW 1: MAIN DASHBOARD VIEW                             -->
+        <!-- ======================================================= -->
+        <div id="dashboard-view">
 
         <!-- Academic Term & Admin Status Banner -->
         <div class="mb-4 bg-white/90 rounded-2xl border theme-border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
@@ -520,6 +532,203 @@
                 รีเซ็ตข้อมูลเริ่มต้น
             </button>
         </div>
+        </div> <!-- End #dashboard-view -->
+
+        <!-- ======================================================= -->
+        <!-- VIEW 2: COMPARISON CHART PAGE (SEMESTER & ACADEMIC YEAR)-->
+        <!-- ======================================================= -->
+        <div id="comparison-view" class="hidden space-y-5">
+            <!-- Top Navigation & Control Bar -->
+            <div class="bg-white/95 rounded-2xl border theme-border p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 flex-wrap">
+                        <button type="button" id="comp-mode-grade" onclick="setCompareMode('grade')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            🎓 เปรียบเทียบแต่ละ ม.
+                        </button>
+                        <button type="button" id="comp-mode-term" onclick="setCompareMode('term')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            📅 เปรียบเทียบรายเทอม
+                        </button>
+                        <button type="button" id="comp-mode-year" onclick="setCompareMode('year')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer">
+                            🗓️ เปรียบเทียบรายปีการศึกษา
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+                        <button type="button" id="comp-type-bar" onclick="setCompareChartType('bar')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">
+                            📊 กราฟแท่ง
+                        </button>
+                        <button type="button" id="comp-type-line" onclick="setCompareChartType('line')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer">
+                            📈 กราฟเส้น
+                        </button>
+                    </div>
+                    <select id="comp-scope-select" onchange="setCompareScope(this.value)" class="text-xs bg-white border theme-border rounded-xl px-2.5 py-2 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-purple-300 cursor-pointer">
+                        <option value="all">ภาพรวม (ม.ต้น / ม.ปลาย / รวมทุก ม.)</option>
+                        <option value="by-grade">แยกแต่ละ ม. (ม.1–ม.6)</option>
+                        <option value="junior-grades">แยกชั้น ม.ต้น (ม.1–ม.3)</option>
+                        <option value="senior-grades">แยกชั้น ม.ปลาย (ม.4–ม.6)</option>
+                        <option value="junior">เฉพาะรวมระดับ ม.ต้น</option>
+                        <option value="senior">เฉพาะรวมระดับ ม.ปลาย</option>
+                        <option value="total">เฉพาะยอดรวมทั้งโรงเรียน</option>
+                    </select>
+                    <button type="button" onclick="requireAdmin(openHistoryEntryModal)" class="admin-only inline-flex items-center gap-1 px-3 py-2 rounded-xl theme-gradient text-white text-xs font-semibold shadow-sm cursor-pointer">
+                        <span>+ เพิ่มข้อมูลเทอมย้อนหลัง</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Export Action Bar for Comparison Page (Available to Everyone) -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <button type="button" onclick="downloadComparisonPoster()" class="px-3 py-2.5 rounded-2xl theme-gradient hover:opacity-95 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>🖼️</span> บันทึกรูปกราฟ (PNG)
+                </button>
+                <button type="button" onclick="exportComparisonCSV('grade')" class="px-3 py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>📥</span> CSV แต่ละ ม.
+                </button>
+                <button type="button" onclick="exportComparisonCSV('term')" class="px-3 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>📥</span> CSV รายเทอม
+                </button>
+                <button type="button" onclick="exportComparisonCSV('year')" class="px-3 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>📥</span> CSV รายปีการศึกษา
+                </button>
+                <button type="button" onclick="copyComparisonLineMessage()" class="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-2xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs sm:text-sm font-semibold shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>💬</span> คัดลอกส่ง LINE
+                </button>
+            </div>
+
+            <!-- Capturable Comparison Poster Card (PNG Export Area) -->
+            <div id="comparison-poster-area" class="bg-white rounded-3xl theme-poster-shadow border-2 theme-border overflow-hidden p-5 sm:p-7 space-y-6">
+                <!-- Banner Header -->
+                <div class="relative rounded-3xl theme-banner border p-5 overflow-hidden">
+                    <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <img id="comparison-custom-icon" src="" alt="โลโก้โรงเรียน" class="w-9 h-9 rounded-xl object-cover border border-white shadow-sm hidden">
+                                <span id="comp-badge-mode" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/90 border theme-border theme-text text-xs font-semibold">
+                                    📊 เปรียบเทียบข้อมูลรายภาคเรียน
+                                </span>
+                            </div>
+                            <h2 id="comp-poster-title" class="text-xl sm:text-2xl font-bold text-slate-800">
+                                กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ แต่ละภาคเรียน
+                            </h2>
+                            <p id="comp-poster-subtitle" class="text-xs sm:text-sm text-slate-600 font-medium">
+                                งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ
+                            </p>
+                        </div>
+                        <div class="bg-white/95 rounded-2xl border-2 theme-border px-5 py-3 text-center shadow-sm shrink-0">
+                            <div class="text-[11px] font-semibold text-slate-500">แนวโน้มเทียบช่วงก่อนหน้า</div>
+                            <div id="comp-trend-badge" class="text-lg sm:text-xl font-bold theme-text mt-0.5">-</div>
+                            <div id="comp-period-count" class="text-[11px] text-slate-400">0 ช่วงเวลา</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="rounded-2xl bg-sky-50/70 border border-sky-200 p-3.5">
+                        <div class="text-[11px] font-semibold text-sky-700">📘 ม.ต้น (ช่วงล่าสุด)</div>
+                        <div id="comp-kpi-junior" class="text-2xl font-bold text-sky-600 mt-1">0 คน</div>
+                        <div id="comp-kpi-junior-avg" class="text-[11px] text-slate-500 mt-0.5">เฉลี่ย 0 คน</div>
+                    </div>
+                    <div class="rounded-2xl bg-purple-50/70 border border-purple-200 p-3.5">
+                        <div class="text-[11px] font-semibold text-purple-700">📕 ม.ปลาย (ช่วงล่าสุด)</div>
+                        <div id="comp-kpi-senior" class="text-2xl font-bold text-purple-600 mt-1">0 คน</div>
+                        <div id="comp-kpi-senior-avg" class="text-[11px] text-slate-500 mt-0.5">เฉลี่ย 0 คน</div>
+                    </div>
+                    <div class="rounded-2xl theme-soft-bg border theme-border p-3.5">
+                        <div class="text-[11px] font-semibold theme-text">🌟 รวมทุก ม. (ช่วงล่าสุด)</div>
+                        <div id="comp-kpi-total" class="text-2xl font-bold theme-text mt-1">0 คน</div>
+                        <div id="comp-kpi-total-avg" class="text-[11px] text-slate-500 mt-0.5">เฉลี่ย 0 คน</div>
+                    </div>
+                    <div class="rounded-2xl bg-amber-50/70 border border-amber-200 p-3.5">
+                        <div class="text-[11px] font-semibold text-amber-700">🏆 สถิติสูงสุด / ต่ำสุด</div>
+                        <div id="comp-kpi-minmax" class="text-base sm:text-lg font-bold text-amber-700 mt-1">-</div>
+                        <div id="comp-kpi-minmax-sub" class="text-[11px] text-slate-500 mt-0.5">เปรียบเทียบจากข้อมูลทั้งหมด</div>
+                    </div>
+                </div>
+
+                <!-- Interactive Chart Area -->
+                <div id="comp-charts-grid" class="grid grid-cols-1 gap-4">
+                    <div class="bg-slate-50/70 rounded-2xl border border-slate-100 p-4 sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h3 id="comp-chart-heading" class="text-sm sm:text-base font-bold text-slate-700 flex items-center gap-1.5">
+                                <span>📈</span> กราฟเปรียบเทียบจำนวนนักเรียน
+                            </h3>
+                            <span id="comp-chart-hint" class="no-export text-[11px] text-slate-400">
+                                นำข้อมูลจากภาคเรียนปัจจุบันและคลังประวัติที่บันทึกไว้มาแสดงอัตโนมัติ
+                            </span>
+                        </div>
+                        <div class="relative w-full h-[270px] sm:h-[340px]">
+                            <canvas id="comparison-chart-canvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Secondary Doughnut Chart: ม.ต้น vs ม.ปลาย (Shown in Grade Comparison Mode) -->
+                    <div id="comp-junior-senior-card" class="hidden bg-slate-50/70 rounded-2xl border border-slate-100 p-4 sm:p-5 flex-col justify-between">
+                        <div class="mb-3">
+                            <h3 class="text-sm sm:text-base font-bold text-slate-700 flex items-center gap-1.5">
+                                <span>⚖️</span> สัดส่วน ม.ต้น vs ม.ปลาย
+                            </h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">เปรียบเทียบยอดรวมแยกตามช่วงชั้น</p>
+                        </div>
+                        <div class="relative w-full h-[210px] sm:h-[230px]">
+                            <canvas id="junior-senior-chart-canvas"></canvas>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-200/70 text-center">
+                            <div class="rounded-xl bg-sky-50 border border-sky-200 p-2">
+                                <div class="text-[11px] font-semibold text-sky-700">📘 ม.ต้น</div>
+                                <div id="comp-donut-junior" class="text-base font-bold text-sky-600">0 คน</div>
+                                <div id="comp-donut-junior-pct" class="text-[11px] text-slate-500">0%</div>
+                            </div>
+                            <div class="rounded-xl bg-purple-50 border border-purple-200 p-2">
+                                <div class="text-[11px] font-semibold text-purple-700">📕 ม.ปลาย</div>
+                                <div id="comp-donut-senior" class="text-base font-bold text-purple-600">0 คน</div>
+                                <div id="comp-donut-senior-pct" class="text-[11px] text-slate-500">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Comparison Table -->
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-700 mb-3 flex items-center gap-1.5">
+                        <span>📋</span> ตารางตัวเลขเปรียบเทียบ
+                    </h3>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-100">
+                        <table class="w-full text-xs sm:text-sm text-left">
+                            <thead id="comparison-thead">
+                                <tr class="theme-soft-bg text-slate-700">
+                                    <th class="py-2.5 px-3">ช่วงเวลา</th>
+                                    <th class="py-2.5 px-3">รายละเอียด</th>
+                                    <th class="py-2.5 px-3 text-right text-sky-700">ม.ต้น</th>
+                                    <th class="py-2.5 px-3 text-right text-purple-700">ม.ปลาย</th>
+                                    <th class="py-2.5 px-3 text-right theme-text">รวมทุก ม.</th>
+                                    <th class="py-2.5 px-3 text-right">เปลี่ยนแปลง</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparison-tbody" class="divide-y divide-slate-100 bg-white">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Official Footer inside Comparison Poster -->
+                <div class="pt-4 border-t border-dashed theme-border flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg">🌸</span>
+                        <span class="text-xs sm:text-sm font-bold text-slate-700">งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ</span>
+                    </div>
+                    <span id="comp-footer-date" class="text-[11px] text-slate-400"></span>
+                </div>
+            </div>
+
+            <!-- Helpful Tip Bar -->
+            <div class="bg-white/90 rounded-2xl border theme-border p-3.5 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p>💡 <strong class="text-slate-700">วิธีเพิ่มข้อมูลเปรียบเทียบหลายเทอม:</strong> แอดมินสามารถกด <strong>"ส่งออก/คลังเทอม &gt; บันทึกเก็บภาคเรียนนี้"</strong> หรือกดปุ่ม <strong>"+ เพิ่มข้อมูลเทอมย้อนหลัง"</strong> ด้านบนเพื่อกรอกยอดเทอม/ปีก่อนหน้ามาเทียบกราฟได้ทันที</p>
+            </div>
+        </div> <!-- End #comparison-view -->
     </main>
 
     <!-- Footer -->
@@ -561,65 +770,112 @@
         </div>
     </div>
 
-    <!-- Add Grade Level Modal -->
-    <div id="grade-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border theme-border">
-            <h3 class="text-lg font-bold text-slate-800 mb-4">เพิ่มระดับชั้นใหม่</h3>
-            <form onsubmit="saveNewGrade(event)" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อระดับชั้น (เช่น ม.1, ม.6, ม.4 (EP))</label>
-                    <input type="text" id="input-grade-label" required placeholder="ระบุชื่อระดับชั้น" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+    <!-- Add Historical Term/Year Entry Modal (Admin Only) -->
+    <div id="history-entry-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border theme-border">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800">➕ เพิ่มข้อมูลเทอม/ปีก่อนหน้า</h3>
+                <button type="button" onclick="closeModal('history-entry-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveHistoryEntry(event)" class="space-y-3.5">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ภาคเรียนที่</label>
+                        <select id="hist-semester" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm bg-white">
+                            <option value="1">ภาคเรียนที่ 1</option>
+                            <option value="2">ภาคเรียนที่ 2</option>
+                            <option value="ฤดูร้อน">ภาคฤดูร้อน</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ปีการศึกษา (พ.ศ.)</label>
+                        <input type="text" id="hist-year" required placeholder="เช่น 2568" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+                    </div>
+                </div>
+                <!-- Optional Per-Grade Inputs (Auto-sums into ม.ต้น / ม.ปลาย) -->
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="text-[11px] font-bold text-slate-600">กรอกแยกแต่ละ ม. (ระบบรวมยอด ม.ต้น / ม.ปลาย ให้อัตโนมัติ)</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-sky-700 mb-0.5">ม.1</label>
+                            <input type="number" id="hist-m1" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-sky-200 bg-white text-xs font-bold text-center text-sky-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-sky-700 mb-0.5">ม.2</label>
+                            <input type="number" id="hist-m2" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-sky-200 bg-white text-xs font-bold text-center text-sky-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-sky-700 mb-0.5">ม.3</label>
+                            <input type="number" id="hist-m3" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-sky-200 bg-white text-xs font-bold text-center text-sky-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-purple-700 mb-0.5">ม.4</label>
+                            <input type="number" id="hist-m4" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-purple-200 bg-white text-xs font-bold text-center text-purple-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-purple-700 mb-0.5">ม.5</label>
+                            <input type="number" id="hist-m5" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-purple-200 bg-white text-xs font-bold text-center text-purple-700">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-purple-700 mb-0.5">ม.6</label>
+                            <input type="number" id="hist-m6" min="0" max="999" value="0" oninput="syncHistoryTotalsFromGrades()" class="w-full px-2 py-1.5 rounded-lg border border-purple-200 bg-white text-xs font-bold text-center text-purple-700">
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-sky-700 mb-1">ยอดรวม ม.ต้น (คน)</label>
+                        <input type="number" id="hist-junior" required min="0" max="9999" value="0" class="w-full px-3 py-2.5 rounded-xl border border-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-300 text-sm font-bold text-sky-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-purple-700 mb-1">ยอดรวม ม.ปลาย (คน)</label>
+                        <input type="number" id="hist-senior" required min="0" max="9999" value="0" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm font-bold text-purple-700">
+                    </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">กลุ่มระดับชั้น</label>
-                    <select id="input-grade-group" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm bg-white">
-                        <option value="auto">แยกอัตโนมัติ (ม.1-ม.3 = ม.ต้น / ม.4-ม.6 = ม.ปลาย)</option>
-                        <option value="junior">ระดับ ม.ต้น</option>
-                        <option value="senior">ระดับ ม.ปลาย</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">สร้างห้องเริ่มต้นอัตโนมัติ (จำนวนห้อง)</label>
-                    <input type="number" id="input-grade-rooms" min="0" max="20" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
-                    <p class="text-[11px] text-slate-400 mt-1">ใส่ 0 หากต้องการเพิ่มห้องเองภายหลัง</p>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่ข้อมูล / หมายเหตุ (ไม่บังคับ)</label>
+                    <input type="text" id="hist-date" placeholder="เช่น สรุปปลายภาคเรียนที่ 1/2568" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('grade-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium cursor-pointer">ยกเลิก</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl theme-gradient text-white text-sm font-medium shadow-sm cursor-pointer">เพิ่มระดับชั้น</button>
+                    <button type="button" onclick="closeModal('history-entry-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium cursor-pointer">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl theme-gradient text-white text-sm font-medium shadow-sm cursor-pointer">บันทึกเข้ากราฟ</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Theme Picker Modal -->
-    <div id="theme-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div id="theme-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border theme-border">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-bold text-slate-800">🎨 เลือกธีมสีของแอป</h3>
-                <button onclick="closeModal('theme-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
+                <h3 class="text-lg font-bold text-slate-800">🎨 เลือกธีมสีแอป</h3>
+                <button type="button" onclick="closeModal('theme-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
             </div>
-            <div id="theme-options-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div id="theme-options-grid" class="grid grid-cols-2 gap-3">
                 <!-- Rendered by JS -->
             </div>
         </div>
     </div>
 
-    <!-- Add / Edit Room Modal -->
-    <div id="room-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <!-- Add / Edit Room Modal (Admin Only) -->
+    <div id="room-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border theme-border">
-            <h3 id="room-modal-title" class="text-lg font-bold text-slate-800 mb-4">เพิ่มห้องเรียนใหม่</h3>
-            <form id="room-form" onsubmit="saveRoom(event)" class="space-y-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="room-modal-title" class="text-lg font-bold text-slate-800">เพิ่มห้องเรียนใหม่</h3>
+                <button type="button" onclick="closeModal('room-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveRoom(event)" class="space-y-3.5">
                 <input type="hidden" id="edit-room-index" value="-1">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อห้องเรียน (เช่น 1/1, 3/10 หรือ 5/2)</label>
-                    <input type="text" id="input-room-name" required placeholder="ระบุชื่อห้อง เช่น 4/1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อห้องเรียน (เช่น 4/1, 5/2)</label>
+                    <input type="text" id="input-room-name" required placeholder="เช่น 4/1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">จำนวนนักเรียน (คน)</label>
-                    <input type="number" id="input-room-count" required min="0" max="999" value="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">จำนวนนักเรียนที่มีผลการเรียน 0, ร, มส, มผ (คน)</label>
+                    <input type="number" id="input-room-count" required min="0" max="999" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm font-bold">
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-2">
-                    <button type="button" id="btn-delete-room-modal" onclick="deleteEditingRoom()" class="hidden px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold cursor-pointer">ลบห้องนี้</button>
+                    <button type="button" id="btn-delete-room-modal" onclick="deleteEditingRoom()" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-sm font-medium cursor-pointer">ลบห้องนี้</button>
                     <div class="flex items-center gap-2 ml-auto">
                         <button type="button" onclick="closeModal('room-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium cursor-pointer">ยกเลิก</button>
                         <button type="submit" class="px-5 py-2 rounded-xl theme-gradient text-white text-sm font-medium shadow-sm cursor-pointer">บันทึก</button>
@@ -629,88 +885,115 @@
         </div>
     </div>
 
-    <!-- Settings Modal (Edit Date, Term, Week, Notice & Custom App Icon) -->
-    <div id="settings-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border theme-border max-h-[90vh] overflow-y-auto">
-            <h3 class="text-lg font-bold text-slate-800 mb-4">⚙️ ตั้งค่าข้อมูลรายงานและไอคอนแอป</h3>
+    <!-- Add Grade Level Modal (Admin Only) -->
+    <div id="grade-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border theme-border">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800">➕ เพิ่มระดับชั้นใหม่</h3>
+                <button type="button" onclick="closeModal('grade-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="saveNewGrade(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อระดับชั้น (เช่น ม.1, ปวช.1)</label>
+                    <input type="text" id="input-grade-label" required placeholder="เช่น ม.1 ห้องพิเศษ" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">กลุ่มระดับชั้น</label>
+                    <select id="input-grade-group" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm bg-white">
+                        <option value="auto">แยกอัตโนมัติตามชื่อชั้น</option>
+                        <option value="junior">ระดับ ม.ต้น</option>
+                        <option value="senior">ระดับ ม.ปลาย</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">สร้างห้องเรียนเริ่มต้น (จำนวนห้อง)</label>
+                    <input type="number" id="input-grade-rooms" min="0" max="20" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('grade-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium cursor-pointer">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl theme-gradient text-white text-sm font-medium shadow-sm cursor-pointer">เพิ่มระดับชั้น</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Settings & Custom Icon Modal (Admin Only) -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border theme-border my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-800">⚙️ ตั้งค่าระบบ ไอคอน และ Google Sheets</h3>
+                <button type="button" onclick="closeModal('settings-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">✕</button>
+            </div>
             <form onsubmit="saveSettings(event)" class="space-y-4">
-                <!-- Custom Icon Upload Section -->
-                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                    <label class="block text-xs font-semibold text-slate-700 mb-2">รูปไอคอนของแอป / ตราโรงเรียน</label>
-                    <div class="flex items-center gap-3">
-                        <div class="w-14 h-14 rounded-2xl theme-gradient flex items-center justify-center text-white overflow-hidden shrink-0 shadow-sm">
-                            <img id="settings-icon-preview" src="" alt="ตัวอย่างไอคอน" class="w-full h-full object-cover hidden">
-                            <span id="settings-icon-placeholder" class="text-2xl">🎓</span>
+                <!-- Custom App Icon Upload -->
+                <div class="p-3.5 rounded-2xl theme-soft-bg border theme-border flex items-center gap-3.5">
+                    <div class="w-16 h-16 rounded-2xl bg-white border theme-border overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+                        <img id="settings-icon-preview" src="" alt="ตัวอย่างไอคอน" class="w-full h-full object-cover hidden">
+                        <span id="settings-icon-placeholder" class="text-2xl">🎓</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-bold text-slate-700 mb-1">รูปไอคอนแอป / ตราโรงเรียน</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="px-3 py-1.5 rounded-xl theme-gradient text-white text-xs font-semibold shadow-xs cursor-pointer">
+                                📷 อัปโหลดรูปใหม่
+                                <input type="file" accept="image/*" onchange="handleIconFileSelect(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="clearCustomIcon()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium cursor-pointer">
+                                ใช้ค่าเริ่มต้น
+                            </button>
                         </div>
-                        <div class="flex-1 space-y-1.5">
-                            <input type="file" id="input-icon-file" accept="image/*" onchange="handleIconFileSelect(event)" class="hidden">
-                            <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="document.getElementById('input-icon-file').click()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">
-                                    📤 อัปโหลดรูปไอคอน
-                                </button>
-                                <button type="button" onclick="clearCustomIcon()" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium cursor-pointer">
-                                    ใช้ค่าเริ่มต้น
-                                </button>
-                            </div>
-                            <p class="text-[11px] text-slate-400">รองรับรูปจากมือถือและคอม (ย่อขนาดอัตโนมัติ แสดงทันทีบนหัวเว็บและโปสเตอร์)</p>
-                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">รองรับรูปจากมือถือและคอมพิวเตอร์ ย่อขนาดอัตโนมัติ</p>
                     </div>
                 </div>
 
-                <!-- Academic Semester & Year -->
-                <div class="grid grid-cols-2 gap-3">
+                <!-- Academic Term & Week -->
+                <div class="grid grid-cols-3 gap-2.5">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">ภาคเรียนที่</label>
-                        <select id="input-semester" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm bg-white">
-                            <option value="1">ภาคเรียนที่ 1</option>
-                            <option value="2">ภาคเรียนที่ 2</option>
-                            <option value="ฤดูร้อน">ภาคฤดูร้อน</option>
+                        <select id="input-semester" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pink-300">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="ฤดูร้อน">ฤดูร้อน</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">ปีการศึกษา (พ.ศ.)</label>
-                        <input type="text" id="input-year" required placeholder="2569" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ปีการศึกษา</label>
+                        <input type="text" id="input-year" required placeholder="2569" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300">
                     </div>
-                </div>
-
-                <!-- Week Label & Date -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">รอบสัปดาห์</label>
-                        <input type="text" id="input-week" required placeholder="เช่น สัปดาห์ที่ 5" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่ของข้อมูล</label>
-                        <input type="text" id="input-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm">
+                        <input type="text" id="input-week" placeholder="สัปดาห์ที่ 5" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">ข้อความถึงคุณครูที่ปรึกษา</label>
-                    <textarea id="input-notice" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300 text-sm"></textarea>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ข้อความวันที่ข้อมูล</label>
+                    <input type="text" id="input-date" required placeholder="ข้อมูล ณ วันที่ 4 ธ.ค. 2569" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300">
                 </div>
 
-                <!-- Google Sheets / Apps Script Sync Settings -->
-                <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ข้อความประชาสัมพันธ์ถึงคุณครูที่ปรึกษา</label>
+                    <textarea id="input-notice" rows="2" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300"></textarea>
+                </div>
+
+                <!-- Google Apps Script URL -->
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <label class="block text-xs font-bold text-emerald-800">☁️ เชื่อมต่อ Google Sheets (Apps Script)</label>
-                        <span id="settings-gas-mode" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">โหมดอิสระ</span>
+                        <label class="text-xs font-bold text-slate-700">☁️ ลิงก์ Google Apps Script (Web App URL)</label>
+                        <span id="settings-gas-mode" class="text-[10px] px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-semibold">เชื่อมต่อผ่าน Web App URL</span>
                     </div>
-                    <input type="url" id="input-gas-url" placeholder="วางลิงก์ Web App URL (https://script.google.com/macros/s/.../exec)" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-300 text-xs">
-                    <p class="text-[11px] text-emerald-700 leading-relaxed">
-                        * หากเปิดใช้งานผ่านลิงก์ Google Apps Script โดยตรง ระบบจะเชื่อม Google Sheets ให้อัตโนมัติโดยไม่ต้องวาง URL
-                    </p>
-                    <div class="flex flex-wrap gap-2 pt-1">
-                        <button type="button" onclick="syncFromGoogleSheets(true)" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-semibold cursor-pointer">
+                    <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-300">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="syncToGoogleSheets(true)" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
+                            ☁️ ทดสอบบันทึกขึ้น Sheets
+                        </button>
+                        <button type="button" onclick="syncFromGoogleSheets(true)" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer">
                             🔄 ดึงข้อมูลจาก Sheets
                         </button>
-                        <button type="button" onclick="syncToGoogleSheets(true)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer">
-                            ☁️ บันทึกขึ้น Sheets ทันที
-                        </button>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pt-2">
+                <div class="flex items-center justify-end gap-2 pt-1">
                     <button type="button" onclick="closeModal('settings-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium cursor-pointer">ยกเลิก</button>
                     <button type="submit" class="px-5 py-2 rounded-xl theme-gradient text-white text-sm font-medium shadow-sm cursor-pointer">บันทึกการตั้งค่า</button>
                 </div>
@@ -719,177 +1002,136 @@
     </div>
 
     <!-- Export & Term Archive Modal -->
-    <div id="export-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border theme-border max-h-[90vh] flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-4">
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border theme-border my-auto max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-2 mb-3">
                 <div>
-                    <h3 class="text-lg font-bold text-slate-800">📊 ส่งออกรายงาน & คลังข้อมูลภาคเรียน</h3>
-                    <p id="export-modal-subtitle" class="text-xs text-slate-500">ภาคเรียนที่ 2/2569 • สัปดาห์ที่ 5</p>
+                    <h3 class="text-lg font-bold text-slate-800">📊 ส่งออกรายงาน และ คลังข้อมูลรายภาคเรียน</h3>
+                    <p id="export-modal-subtitle" class="text-xs text-slate-500 mt-0.5">ภาคเรียนที่ 2/2569</p>
                 </div>
-                <button onclick="closeModal('export-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer shrink-0">✕</button>
+                <button type="button" onclick="closeModal('export-modal')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer shrink-0">✕</button>
             </div>
 
-            <!-- Export Sub-tabs -->
-            <div class="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4 overflow-x-auto">
-                <button id="exp-tab-weekly" onclick="switchExportTab('weekly')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">
-                    📅 ส่งออกรายสัปดาห์
-                </button>
-                <button id="exp-tab-term" onclick="switchExportTab('term')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">
-                    📚 สรุปรายเทอม (ม.1-ม.6)
-                </button>
-                <button id="exp-tab-archive" onclick="switchExportTab('archive')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">
-                    🗄️ เก็บข้อมูลภาคเรียน/ปีการศึกษา
-                </button>
+            <!-- Export Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-4 border-b border-slate-100">
+                <button type="button" id="exp-tab-weekly" onclick="switchExportTab('weekly')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">📅 ส่งออกรายสัปดาห์</button>
+                <button type="button" id="exp-tab-term" onclick="switchExportTab('term')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">🎓 สรุปรายเทอม (ม.ต้น/ม.ปลาย)</button>
+                <button type="button" id="exp-tab-archive" onclick="switchExportTab('archive')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shrink-0 cursor-pointer">🗄️ คลังเก็บภาคเรียน/สำรองข้อมูล</button>
             </div>
 
-            <!-- Scrollable Content -->
             <div class="overflow-y-auto flex-1 pr-1 space-y-4">
-                <!-- TAB 1: WEEKLY EXPORT -->
+                <!-- Panel 1: Weekly Export -->
                 <div id="exp-panel-weekly" class="space-y-4">
-                    <div class="p-4 rounded-2xl theme-soft-bg border theme-border">
-                        <h4 class="text-sm font-bold text-slate-800 mb-1">รายงานประจำสัปดาห์ (<span id="weekly-label-preview">สัปดาห์ที่ 5</span>)</h4>
-                        <p class="text-xs text-slate-600 mb-3">ส่งออกข้อมูลนักเรียน 0, ร, มส, มผ ประจำสัปดาห์ แยกตาม ม.ต้น ม.ปลาย และรวมทุก ม.</p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <button onclick="exportCSV('weekly-current')" class="p-3 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">📄</span>
-                                <div>
-                                    <div class="text-xs font-bold text-emerald-700">Excel / CSV (เฉพาะชั้นปัจจุบัน)</div>
-                                    <div class="text-[11px] text-slate-500">ไฟล์ตารางรายห้องพร้อมยอดรวม</div>
-                                </div>
-                            </button>
-                            <button onclick="exportCSV('weekly-junior')" class="p-3 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">📘</span>
-                                <div>
-                                    <div class="text-xs font-bold text-sky-700">Excel / CSV (เฉพาะ ม.ต้น)</div>
-                                    <div class="text-[11px] text-slate-500">รายห้อง ม.1–ม.3 พร้อมยอดรวม ม.ต้น</div>
-                                </div>
-                            </button>
-                            <button onclick="exportCSV('weekly-senior')" class="p-3 rounded-xl bg-white hover:bg-purple-50 border border-purple-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">📕</span>
-                                <div>
-                                    <div class="text-xs font-bold text-purple-700">Excel / CSV (เฉพาะ ม.ปลาย)</div>
-                                    <div class="text-[11px] text-slate-500">รายห้อง ม.4–ม.6 พร้อมยอดรวม ม.ปลาย</div>
-                                </div>
-                            </button>
-                            <button onclick="exportCSV('weekly-all')" class="p-3 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">📑</span>
-                                <div>
-                                    <div class="text-xs font-bold text-indigo-700">Excel / CSV (รวมทุก ม. ทั้งโรงเรียน)</div>
-                                    <div class="text-[11px] text-slate-500">ครบ ม.1–ม.6 แยกยอด ม.ต้น / ม.ปลาย / รวม</div>
-                                </div>
-                            </button>
-                            <button onclick="copyAllGradesLineMessage()" class="p-3 rounded-xl bg-white hover:bg-green-50 border border-green-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">💬</span>
-                                <div>
-                                    <div class="text-xs font-bold text-green-700">คัดลอกสรุปรวมส่ง LINE</div>
-                                    <div class="text-[11px] text-slate-500">แยกยอด ม.ต้น / ม.ปลาย และรวมทุกชั้น</div>
-                                </div>
-                            </button>
-                            <button onclick="closeModal('export-modal'); downloadPoster();" class="p-3 rounded-xl bg-white hover:bg-pink-50 border border-pink-200 text-left flex items-center gap-3 shadow-xs transition cursor-pointer">
-                                <span class="text-2xl">🖼️</span>
-                                <div>
-                                    <div class="text-xs font-bold text-pink-700">บันทึกรูปโปสเตอร์ชั้นปัจจุบัน</div>
-                                    <div class="text-[11px] text-slate-500">ภาพ PNG น่ารักสำหรับโพสต์แจ้งครู</div>
-                                </div>
-                            </button>
-                        </div>
+                    <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                        📌 รอบข้อมูลปัจจุบัน: <strong id="weekly-label-preview">สัปดาห์ที่ 5</strong> — สามารถส่งออกไฟล์ Excel (CSV ภาษาไทยไม่เพี้ยน) แยกรายห้องได้ทันที
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="exportCSV('weekly-current')" class="p-3.5 rounded-2xl bg-white hover:bg-slate-50 border theme-border text-left shadow-xs transition cursor-pointer">
+                            <div class="text-sm font-bold text-slate-800">📥 Excel (CSV) เฉพาะชั้นที่เลือก</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">ส่งออกรายห้องของระดับชั้นที่กำลังเปิดดู</div>
+                        </button>
+                        <button type="button" onclick="exportCSV('weekly-all')" class="p-3.5 rounded-2xl bg-white hover:bg-slate-50 border theme-border text-left shadow-xs transition cursor-pointer">
+                            <div class="text-sm font-bold theme-text">📥 Excel (CSV) รวมทุก ม. (รายห้อง)</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">ส่งออกครบทุกห้องเรียน ม.1–ม.6</div>
+                        </button>
+                        <button type="button" onclick="exportCSV('weekly-junior')" class="p-3.5 rounded-2xl bg-sky-50/60 hover:bg-sky-50 border border-sky-200 text-left shadow-xs transition cursor-pointer">
+                            <div class="text-sm font-bold text-sky-700">📘 Excel (CSV) เฉพาะ ม.ต้น</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">ส่งออกรายห้องระดับ ม.1–ม.3</div>
+                        </button>
+                        <button type="button" onclick="exportCSV('weekly-senior')" class="p-3.5 rounded-2xl bg-purple-50/60 hover:bg-purple-50 border border-purple-200 text-left shadow-xs transition cursor-pointer">
+                            <div class="text-sm font-bold text-purple-700">📕 Excel (CSV) เฉพาะ ม.ปลาย</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">ส่งออกรายห้องระดับ ม.4–ม.6</div>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" onclick="copyAllGradesLineMessage()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">
+                            💬 คัดลอกสรุปรวมทุกชั้นส่ง LINE
+                        </button>
+                        <button type="button" onclick="downloadPoster()" class="px-4 py-2 rounded-xl theme-gradient text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">
+                            🖼️ บันทึกรูปโปสเตอร์ชั้นปัจจุบัน (PNG)
+                        </button>
                     </div>
                 </div>
 
-                <!-- TAB 2: TERM SUMMARY EXPORT -->
+                <!-- Panel 2: Term Summary -->
                 <div id="exp-panel-term" class="hidden space-y-4">
-                    <!-- Scope Switcher: รวมทุก ม. / ม.ต้น / ม.ปลาย -->
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-semibold text-slate-500">แสดงผล:</span>
-                        <button id="scope-btn-all" onclick="setTermScope('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
-                            🌟 รวมทุก ม. (ม.1–ม.6)
-                        </button>
-                        <button id="scope-btn-junior" onclick="setTermScope('junior')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
-                            📘 เฉพาะ ม.ต้น (ม.1–ม.3)
-                        </button>
-                        <button id="scope-btn-senior" onclick="setTermScope('senior')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
-                            📕 เฉพาะ ม.ปลาย (ม.4–ม.6)
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="scope-btn-all" onclick="setTermScope('all')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">🌟 รวมทุก ม.</button>
+                            <button type="button" id="scope-btn-junior" onclick="setTermScope('junior')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">📘 เฉพาะ ม.ต้น</button>
+                            <button type="button" id="scope-btn-senior" onclick="setTermScope('senior')" class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">📕 เฉพาะ ม.ปลาย</button>
+                        </div>
+                        <button type="button" onclick="downloadTermSummaryPoster()" class="px-3.5 py-1.5 rounded-xl theme-gradient text-white text-xs font-semibold shadow-xs cursor-pointer">
+                            🖼️ บันทึกรูปตารางสรุป (PNG)
                         </button>
                     </div>
 
-                    <!-- Capturable Term Summary Card -->
-                    <div id="term-summary-poster" class="bg-white rounded-2xl border-2 theme-border p-4 sm:p-5">
-                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-dashed theme-border">
-                            <div>
-                                <div class="text-xs font-semibold theme-text">สรุปรายภาคเรียน • งานวัดผลและประเมินผล</div>
-                                <h4 id="term-poster-title" class="text-base sm:text-lg font-bold text-slate-800">สรุปนักเรียน 0, ร, มส, มผ ทุกระดับชั้น</h4>
-                                <div id="term-poster-sub" class="text-xs text-slate-500">ภาคเรียนที่ 2/2569 • ข้อมูล ณ วันที่ 4 ธ.ค. 2569</div>
-                            </div>
-                            <div class="text-right shrink-0">
-                                <div id="term-total-label" class="text-[11px] text-slate-500">รวมทั้งโรงเรียน</div>
-                                <div id="term-grand-total" class="text-2xl sm:text-3xl font-bold theme-text">0 คน</div>
-                            </div>
+                    <!-- Capturable Term Summary Poster -->
+                    <div id="term-summary-poster" class="bg-white rounded-2xl border-2 theme-border p-4 space-y-3">
+                        <div class="rounded-xl theme-banner border p-3.5">
+                            <h4 id="term-poster-title" class="text-base font-bold text-slate-800">สรุปนักเรียน 0, ร, มส, มผ ทุกระดับชั้น</h4>
+                            <p id="term-poster-sub" class="text-xs text-slate-600 mt-0.5"></p>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-xs sm:text-sm text-left">
-                                <thead>
-                                    <tr class="theme-soft-bg text-slate-700">
-                                        <th class="py-2 px-3 rounded-l-xl">ระดับชั้น</th>
+                        <div class="overflow-x-auto rounded-xl border border-slate-100">
+                            <table class="w-full text-xs sm:text-sm">
+                                <thead class="theme-soft-bg text-slate-700">
+                                    <tr>
+                                        <th class="py-2 px-3 text-left">ระดับชั้น</th>
                                         <th class="py-2 px-3 text-center">จำนวนห้อง</th>
-                                        <th class="py-2 px-3 text-center">ติดตามแล้ว</th>
-                                        <th class="py-2 px-3 text-right rounded-r-xl">นักเรียน (คน)</th>
+                                        <th class="py-2 px-3 text-center">แจ้งครูแล้ว</th>
+                                        <th class="py-2 px-3 text-right">จำนวนนักเรียน</th>
                                     </tr>
                                 </thead>
                                 <tbody id="term-summary-tbody" class="divide-y divide-slate-100">
                                     <!-- Rendered by JS -->
                                 </tbody>
+                                <tfoot class="theme-soft-bg font-bold">
+                                    <tr>
+                                        <td id="term-total-label" colspan="3" class="py-2.5 px-3 text-slate-800">รวมทั้งโรงเรียน</td>
+                                        <td id="term-grand-total" class="py-2.5 px-3 text-right theme-text text-base">0 คน</td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
-                        <div class="mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-                            โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ
+                        <div class="text-[11px] text-slate-400 text-center">
+                            🌸 งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ
                         </div>
                     </div>
 
-                    <!-- Export Buttons for ม.ต้น / ม.ปลาย / รวม -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <button onclick="exportCSV('term-junior')" class="px-3 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold shadow-sm cursor-pointer">
-                            📥 ส่งออก CSV ม.ต้น
-                        </button>
-                        <button onclick="exportCSV('term-senior')" class="px-3 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-600 text-white text-xs font-semibold shadow-sm cursor-pointer">
-                            📥 ส่งออก CSV ม.ปลาย
-                        </button>
-                        <button onclick="exportCSV('term-summary')" class="px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold shadow-sm cursor-pointer">
-                            📥 ส่งออก CSV รวมทุก ม.
-                        </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="exportCSV('term-summary')" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold cursor-pointer">📥 CSV รวมทุก ม.</button>
+                        <button type="button" onclick="exportCSV('term-junior')" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer">📥 CSV ม.ต้น</button>
+                        <button type="button" onclick="exportCSV('term-senior')" class="px-3.5 py-2 rounded-xl bg-purple-500 hover:bg-purple-600 text-white text-xs font-semibold cursor-pointer">📥 CSV ม.ปลาย</button>
                     </div>
-                    <button onclick="downloadTermSummaryPoster()" class="w-full px-4 py-2.5 rounded-xl theme-gradient text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">
-                        🖼️ บันทึกรูปสรุปตามที่แสดงด้านบน (PNG)
-                    </button>
                 </div>
 
-                <!-- TAB 3: ARCHIVE BY SEMESTER / ACADEMIC YEAR -->
+                <!-- Panel 3: Term Archive & JSON Backup -->
                 <div id="exp-panel-archive" class="hidden space-y-4">
-                    <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div>
-                                <h4 class="text-sm font-bold text-indigo-900">จัดเก็บข้อมูลภาคเรียน / ปีการศึกษา</h4>
-                                <p class="text-xs text-indigo-700">สามารถดาวน์โหลดไฟล์ข้อมูลภาคเรียน (.JSON) ได้ทุกคน ส่วนการบันทึกเก็บหรือนำเข้าข้อมูลสงวนสิทธิ์เฉพาะแอดมิน</p>
-                            </div>
-                            <button onclick="requireAdmin(saveCurrentToArchive)" class="admin-only px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm shrink-0 cursor-pointer">
-                                💾 บันทึกเก็บภาคเรียนนี้
-                            </button>
+                    <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl theme-soft-bg border theme-border">
+                        <div>
+                            <div class="text-xs sm:text-sm font-bold text-slate-800">บันทึกเก็บประวัติภาคเรียนปัจจุบัน</div>
+                            <div class="text-[11px] text-slate-500">เก็บไว้ดูย้อนหลังและเปรียบเทียบกราฟรายเทอม/รายปี</div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-indigo-200/70">
-                            <button onclick="exportJsonBackup()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold cursor-pointer">
-                                ⬇️ ส่งออกไฟล์สำรอง (.JSON)
+                        <button type="button" onclick="requireAdmin(saveCurrentToArchive)" class="admin-only px-4 py-2 rounded-xl theme-gradient text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">
+                            💾 บันทึกเก็บภาคเรียนนี้
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-bold text-slate-700">รายการที่เก็บไว้ทั้งหมด (<span id="archive-count">0</span> รายการ)</div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="exportJsonBackup()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+                                ⬇️ สำรองไฟล์ .JSON
                             </button>
-                            <input type="file" id="import-json-file" accept=".json" onchange="handleImportJson(event)" class="hidden">
-                            <button onclick="requireAdmin(() => document.getElementById('import-json-file').click())" class="admin-only px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold cursor-pointer">
-                                ⬆️ นำเข้าไฟล์ข้อมูลภาคเรียน (.JSON)
-                            </button>
+                            <label class="admin-only px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold cursor-pointer">
+                                ⬆️ นำเข้าไฟล์ .JSON
+                                <input type="file" accept=".json,application/json" onchange="handleImportJson(event)" class="hidden">
+                            </label>
                         </div>
                     </div>
 
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-600 mb-2">📂 คลังข้อมูลที่บันทึกไว้ในเครื่อง (<span id="archive-count">0</span> รายการ)</h4>
-                        <div id="archive-list" class="space-y-2">
-                            <!-- Archive items rendered by JS -->
-                        </div>
+                    <div id="archive-list" class="space-y-2">
+                        <!-- Rendered by JS -->
                     </div>
                 </div>
             </div>
@@ -1028,7 +1270,12 @@
         let activeQuickRoomIndex = 0;
         let quickTouchStartX = 0;
         let cloudSyncTimer = null;
-
+        let isComparisonView = false;
+        let compareMode = 'grade';      // 'grade' | 'term' | 'year'
+        let compareChartType = 'bar';   // 'bar' | 'line'
+        let compareScope = 'all';       // 'all' | 'total' | 'junior' | 'senior'
+        let comparisonChartInstance = null;
+        let juniorSeniorChartInstance = null;
         // =======================================================
         // GOOGLE SHEETS / APPS SCRIPT SYNC HELPERS
         // =======================================================
@@ -1592,6 +1839,7 @@
             const headerImg = document.getElementById('header-custom-icon');
             const headerSvg = document.getElementById('header-default-icon');
             const posterImg = document.getElementById('poster-custom-icon');
+            const compImg = document.getElementById('comparison-custom-icon');
             const favicon = document.getElementById('app-favicon');
             const appleIcon = document.getElementById('app-apple-icon');
 
@@ -1599,12 +1847,14 @@
                 if (headerImg) { headerImg.src = appState.customIcon; headerImg.classList.remove('hidden'); }
                 if (headerSvg) headerSvg.classList.add('hidden');
                 if (posterImg) { posterImg.src = appState.customIcon; posterImg.classList.remove('hidden'); }
+                if (compImg) { compImg.src = appState.customIcon; compImg.classList.remove('hidden'); }
                 if (favicon) favicon.href = appState.customIcon;
                 if (appleIcon) appleIcon.href = appState.customIcon;
             } else {
                 if (headerImg) { headerImg.removeAttribute('src'); headerImg.classList.add('hidden'); }
                 if (headerSvg) headerSvg.classList.remove('hidden');
                 if (posterImg) { posterImg.removeAttribute('src'); posterImg.classList.add('hidden'); }
+                if (compImg) { compImg.removeAttribute('src'); compImg.classList.add('hidden'); }
                 if (favicon) favicon.removeAttribute('href');
                 if (appleIcon) appleIcon.removeAttribute('href');
             }
@@ -1739,6 +1989,11 @@
 
             // Render Bar Chart
             renderBarChart(grade);
+
+            // Refresh Comparison Chart View if currently open
+            if (isComparisonView) {
+                renderComparisonView();
+            }
         }
 
         function setText(id, val) {
@@ -2540,16 +2795,14 @@
                 <div class="p-3 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                         <div class="text-xs sm:text-sm font-bold text-slate-800">
-                            ภาคเรียนที่ ${escapeHtml(item.semester)}/${escapeHtml(item.academicYear)} • ${escapeHtml(item.weekLabel)}
+                            ภาคเรียนที่ ${escapeHtml(item.semester)}/${escapeHtml(item.academicYear)} • ${escapeHtml(item.weekLabel || 'สรุปภาคเรียน')}
                         </div>
                         <div class="text-[11px] text-slate-500">
-                            ${escapeHtml(item.dateText)} • รวม ${item.totalStudents || 0} คน • บันทึกเมื่อ ${escapeHtml(item.savedAt)}
+                            ${escapeHtml(item.dateText || '-')} • รวม ${item.totalStudents || 0} คน • บันทึกเมื่อ ${escapeHtml(item.savedAt || '-')}
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="requireAdmin(() => restoreArchive('${item.id}'))" class="admin-only px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">
-                            เรียกคืน
-                        </button>
+                        ${item.data ? `<button type="button" onclick="requireAdmin(() => restoreArchive('${item.id}'))" class="admin-only px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">เรียกคืน</button>` : ''}
                         <button type="button" onclick="requireAdmin(() => deleteArchive('${item.id}'))" class="admin-only px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold cursor-pointer">
                             ลบ
                         </button>
@@ -2580,7 +2833,1021 @@
             const list = loadArchives().filter((item) => item.id !== id);
             saveArchives(list);
             renderArchiveList();
+            if (isComparisonView) renderComparisonView();
             showToast('ลบรายการออกจากคลังแล้ว', '🗑️');
+        }
+
+        // =======================================================
+        // COMPARISON CHART PAGE (SEMESTER & ACADEMIC YEAR)
+        // =======================================================
+        function toggleComparisonView(forceState) {
+            isComparisonView = (typeof forceState === 'boolean') ? forceState : !isComparisonView;
+            const dashEl = document.getElementById('dashboard-view');
+            const compEl = document.getElementById('comparison-view');
+            const navBtn = document.getElementById('btn-nav-comparison');
+            const navIcon = document.getElementById('nav-comp-icon');
+            const navText = document.getElementById('nav-comp-text');
+
+            if (dashEl) dashEl.classList.toggle('hidden', isComparisonView);
+            if (compEl) compEl.classList.toggle('hidden', !isComparisonView);
+
+            if (navBtn && navIcon && navText) {
+                if (isComparisonView) {
+                    navBtn.className = 'inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white text-xs sm:text-sm font-medium shadow-sm transition cursor-pointer';
+                    navIcon.textContent = '🏠';
+                    navText.textContent = 'หน้าหลัก';
+                } else {
+                    navBtn.className = 'inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs sm:text-sm font-medium shadow-sm transition cursor-pointer';
+                    navIcon.textContent = '📈';
+                    navText.textContent = 'กราฟเปรียบเทียบ';
+                }
+            }
+
+            if (isComparisonView) {
+                renderComparisonView();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        function setCompareMode(mode) {
+            compareMode = mode;
+            renderComparisonView();
+        }
+
+        function setCompareChartType(type) {
+            compareChartType = type;
+            renderComparisonView();
+        }
+
+        function setCompareScope(scope) {
+            compareScope = scope;
+            renderComparisonView();
+        }
+
+        function getSnapshotBreakdown(item) {
+            const byGrade = {};
+            if (item && item.data && Array.isArray(item.data.grades)) {
+                let junior = 0;
+                let senior = 0;
+                item.data.grades.forEach((g) => {
+                    const sum = (g.rooms || []).reduce((acc, r) => acc + (Number(r.count) || 0), 0);
+                    const lbl = String(g.label || '').trim();
+                    if (lbl) byGrade[lbl] = (byGrade[lbl] || 0) + sum;
+                    if (getGradeGroup(g) === 'junior') junior += sum;
+                    else senior += sum;
+                });
+                return { junior, senior, total: junior + senior, byGrade };
+            }
+            if (item && item.byGrade && typeof item.byGrade === 'object') {
+                Object.keys(item.byGrade).forEach((k) => {
+                    byGrade[k] = Number(item.byGrade[k]) || 0;
+                });
+            }
+            const junior = Number(item && item.juniorTotal) || 0;
+            const senior = Number(item && item.seniorTotal) || 0;
+            const total = (junior + senior) || (Number(item && item.totalStudents) || 0);
+            return { junior, senior, total, byGrade };
+        }
+
+        function getOrderedGradeMeta(dataset) {
+            const juniorSet = new Set();
+            const seniorSet = new Set();
+
+            // Always include current app grades in their natural order
+            (appState.grades || []).forEach((g) => {
+                const lbl = String(g.label || '').trim();
+                if (!lbl) return;
+                if (getGradeGroup(g) === 'junior') juniorSet.add(lbl);
+                else seniorSet.add(lbl);
+            });
+
+            // Include any additional grade labels found in historical snapshots
+            (dataset || []).forEach((row) => {
+                Object.keys(row.byGrade || {}).forEach((lbl) => {
+                    if (!juniorSet.has(lbl) && !seniorSet.has(lbl)) {
+                        if (/ม\.?\s*[123]/.test(lbl)) juniorSet.add(lbl);
+                        else seniorSet.add(lbl);
+                    }
+                });
+            });
+
+            return {
+                juniorGrades: Array.from(juniorSet),
+                seniorGrades: Array.from(seniorSet),
+                allGrades: Array.from(juniorSet).concat(Array.from(seniorSet))
+            };
+        }
+
+        function buildComparisonDataset(mode) {
+            const archives = loadArchives();
+            const termMap = new Map();
+
+            // Iterate oldest -> newest so latest saved snapshot per semester wins
+            archives.slice().reverse().forEach((item) => {
+                const sem = String(item.semester || '').trim();
+                const yr = String(item.academicYear || '').trim();
+                if (!sem || !yr) return;
+                const breakdown = getSnapshotBreakdown(item);
+                const key = yr + '_' + sem;
+                termMap.set(key, {
+                    key,
+                    year: yr,
+                    semester: sem,
+                    label: 'เทอม ' + sem + '/' + yr,
+                    detail: item.dateText || item.weekLabel || 'ข้อมูลจากคลัง',
+                    junior: breakdown.junior,
+                    senior: breakdown.senior,
+                    total: breakdown.total,
+                    byGrade: breakdown.byGrade,
+                    isCurrent: false
+                });
+            });
+
+            // Always include/update the live current semester with per-grade breakdown
+            const school = getSchoolSummary();
+            const currentByGrade = {};
+            (appState.grades || []).forEach((g) => {
+                const lbl = String(g.label || '').trim();
+                if (lbl) currentByGrade[lbl] = getGradeStats(g).totalStudents;
+            });
+
+            const curSem = String(appState.semester || '2').trim();
+            const curYr = String(appState.academicYear || '2569').trim();
+            const curKey = curYr + '_' + curSem;
+            termMap.set(curKey, {
+                key: curKey,
+                year: curYr,
+                semester: curSem,
+                label: 'เทอม ' + curSem + '/' + curYr + ' (ปัจจุบัน)',
+                detail: appState.dateText || appState.weekLabel || 'ข้อมูลปัจจุบัน',
+                junior: school.juniorTotal,
+                senior: school.seniorTotal,
+                total: school.allTotal,
+                byGrade: currentByGrade,
+                isCurrent: true
+            });
+
+            const semOrder = (s) => (s === '1' ? 1 : (s === '2' ? 2 : 3));
+            const termList = Array.from(termMap.values()).sort((a, b) => {
+                const ya = parseInt(a.year, 10) || 0;
+                const yb = parseInt(b.year, 10) || 0;
+                if (ya !== yb) return ya - yb;
+                return semOrder(a.semester) - semOrder(b.semester);
+            });
+
+            if (mode === 'term') {
+                return termList;
+            }
+
+            // Aggregate by academic year (including per-grade sums)
+            const yearMap = new Map();
+            termList.forEach((t) => {
+                if (!yearMap.has(t.year)) {
+                    yearMap.set(t.year, {
+                        key: t.year,
+                        year: t.year,
+                        label: 'ปีการศึกษา ' + t.year,
+                        terms: [],
+                        junior: 0,
+                        senior: 0,
+                        total: 0,
+                        byGrade: {},
+                        isCurrent: false
+                    });
+                }
+                const entry = yearMap.get(t.year);
+                entry.terms.push('เทอม ' + t.semester);
+                entry.junior += t.junior;
+                entry.senior += t.senior;
+                entry.total += t.total;
+                Object.keys(t.byGrade || {}).forEach((lbl) => {
+                    entry.byGrade[lbl] = (entry.byGrade[lbl] || 0) + (Number(t.byGrade[lbl]) || 0);
+                });
+                if (t.isCurrent) entry.isCurrent = true;
+            });
+
+            return Array.from(yearMap.values())
+                .sort((a, b) => (parseInt(a.year, 10) || 0) - (parseInt(b.year, 10) || 0))
+                .map((y) => ({
+                    key: y.key,
+                    year: y.year,
+                    label: y.label + (y.isCurrent ? ' (ปัจจุบัน)' : ''),
+                    detail: 'รวม ' + y.terms.length + ' ภาคเรียน (' + y.terms.join(', ') + ')',
+                    junior: y.junior,
+                    senior: y.senior,
+                    total: y.total,
+                    byGrade: y.byGrade,
+                    isCurrent: y.isCurrent
+                }));
+        }
+
+        function renderComparisonView() {
+            // Update toggle button styles
+            const activeBtn = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer theme-gradient text-white shadow-xs';
+            const idleBtn = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:bg-white';
+            const modeGradeBtn = document.getElementById('comp-mode-grade');
+            const modeTermBtn = document.getElementById('comp-mode-term');
+            const modeYearBtn = document.getElementById('comp-mode-year');
+            if (modeGradeBtn) modeGradeBtn.className = compareMode === 'grade' ? activeBtn : idleBtn;
+            if (modeTermBtn) modeTermBtn.className = compareMode === 'term' ? activeBtn : idleBtn;
+            if (modeYearBtn) modeYearBtn.className = compareMode === 'year' ? activeBtn : idleBtn;
+
+            const activeType = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-800 shadow-xs';
+            const idleType = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-500 hover:text-slate-700';
+            const typeBarBtn = document.getElementById('comp-type-bar');
+            const typeLineBtn = document.getElementById('comp-type-line');
+            if (typeBarBtn) typeBarBtn.className = compareChartType === 'bar' ? activeType : idleType;
+            if (typeLineBtn) typeLineBtn.className = compareChartType === 'line' ? activeType : idleType;
+
+            const chartsGrid = document.getElementById('comp-charts-grid');
+            const jsCard = document.getElementById('comp-junior-senior-card');
+
+            if (compareMode === 'grade') {
+                if (chartsGrid) chartsGrid.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4';
+                if (chartsGrid && chartsGrid.firstElementChild) {
+                    chartsGrid.firstElementChild.className = 'lg:col-span-2 bg-slate-50/70 rounded-2xl border border-slate-100 p-4 sm:p-5';
+                }
+                if (jsCard) {
+                    jsCard.classList.remove('hidden');
+                    jsCard.classList.add('flex');
+                }
+                renderGradeComparisonView();
+                return;
+            }
+
+            if (chartsGrid) chartsGrid.className = 'grid grid-cols-1 gap-4';
+            if (chartsGrid && chartsGrid.firstElementChild) {
+                chartsGrid.firstElementChild.className = 'bg-slate-50/70 rounded-2xl border border-slate-100 p-4 sm:p-5';
+            }
+            if (jsCard) {
+                jsCard.classList.add('hidden');
+                jsCard.classList.remove('flex');
+            }
+            if (juniorSeniorChartInstance) {
+                juniorSeniorChartInstance.destroy();
+                juniorSeniorChartInstance = null;
+            }
+
+            const dataset = buildComparisonDataset(compareMode);
+            const gradeMeta = getOrderedGradeMeta(dataset);
+            const showJuniorCols = compareScope !== 'senior' && compareScope !== 'senior-grades';
+            const showSeniorCols = compareScope !== 'junior' && compareScope !== 'junior-grades';
+
+            // Dynamic Table Header: Period + ม.1..ม.3 + รวม ม.ต้น + ม.4..ม.6 + รวม ม.ปลาย + รวมทุก ม. + เปลี่ยนแปลง
+            const thead = document.getElementById('comparison-thead');
+            if (thead) {
+                const headerCols = ['<th class="py-2.5 px-2.5 whitespace-nowrap">ช่วงเวลา</th>'];
+                if (showJuniorCols) {
+                    gradeMeta.juniorGrades.forEach((lbl) => {
+                        headerCols.push('<th class="py-2.5 px-2 text-right text-sky-600 whitespace-nowrap">' + escapeHtml(lbl) + '</th>');
+                    });
+                    headerCols.push('<th class="py-2.5 px-2.5 text-right bg-sky-50/80 text-sky-800 whitespace-nowrap">รวม ม.ต้น</th>');
+                }
+                if (showSeniorCols) {
+                    gradeMeta.seniorGrades.forEach((lbl) => {
+                        headerCols.push('<th class="py-2.5 px-2 text-right text-purple-600 whitespace-nowrap">' + escapeHtml(lbl) + '</th>');
+                    });
+                    headerCols.push('<th class="py-2.5 px-2.5 text-right bg-purple-50/80 text-purple-800 whitespace-nowrap">รวม ม.ปลาย</th>');
+                }
+                headerCols.push('<th class="py-2.5 px-2.5 text-right theme-text whitespace-nowrap">รวมทุก ม.</th>');
+                headerCols.push('<th class="py-2.5 px-2.5 text-right whitespace-nowrap">เปลี่ยนแปลง</th>');
+                thead.innerHTML = '<tr class="theme-soft-bg text-slate-700">' + headerCols.join('') + '</tr>';
+            }
+
+            // Update Banner Titles
+            const scopeSuffixMap = {
+                'all': ' (ม.ต้น / ม.ปลาย / รวมทุก ม.)',
+                'by-grade': ' (แยกแต่ละ ม.1–ม.6)',
+                'junior-grades': ' (แยกชั้น ม.ต้น ม.1–ม.3)',
+                'senior-grades': ' (แยกชั้น ม.ปลาย ม.4–ม.6)',
+                'junior': ' (เฉพาะระดับ ม.ต้น)',
+                'senior': ' (เฉพาะระดับ ม.ปลาย)',
+                'total': ' (ยอดรวมทั้งโรงเรียน)'
+            };
+            const suffix = scopeSuffixMap[compareScope] || '';
+
+            if (compareMode === 'term') {
+                setText('comp-badge-mode', '📅 เปรียบเทียบข้อมูลรายภาคเรียน');
+                setText('comp-poster-title', 'กราฟเปรียบเทียบรายภาคเรียน' + suffix);
+                setText('comp-chart-heading', '📊 เปรียบเทียบจำนวนนักเรียนรายภาคเรียน' + suffix);
+                setText('comp-chart-hint', 'เลือกตัวกรองด้านบนเพื่อดูแยก ม.1–ม.6 หรือแยก ม.ต้น / ม.ปลาย ได้ทันที');
+            } else {
+                setText('comp-badge-mode', '🗓️ เปรียบเทียบข้อมูลรายปีการศึกษา');
+                setText('comp-poster-title', 'กราฟเปรียบเทียบรายปีการศึกษา' + suffix);
+                setText('comp-chart-heading', '📊 เปรียบเทียบจำนวนนักเรียนสะสมรายปีการศึกษา' + suffix);
+                setText('comp-chart-hint', 'รวมยอดจากทุกภาคเรียนในแต่ละปีการศึกษา พร้อมแยก ม.1–ม.6 และ ม.ต้น / ม.ปลาย');
+            }
+            setText('comp-footer-date', 'ออกรายงานเมื่อ ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }));
+            setText('comp-period-count', 'เปรียบเทียบ ' + dataset.length + (compareMode === 'term' ? ' ภาคเรียน' : ' ปีการศึกษา'));
+
+            // KPIs
+            const latest = dataset[dataset.length - 1] || { junior: 0, senior: 0, total: 0 };
+            const prev = dataset.length >= 2 ? dataset[dataset.length - 2] : null;
+
+            const avgJunior = dataset.length ? Math.round(dataset.reduce((s, d) => s + d.junior, 0) / dataset.length) : 0;
+            const avgSenior = dataset.length ? Math.round(dataset.reduce((s, d) => s + d.senior, 0) / dataset.length) : 0;
+            const avgTotal = dataset.length ? Math.round(dataset.reduce((s, d) => s + d.total, 0) / dataset.length) : 0;
+
+            setText('comp-kpi-junior', latest.junior + ' คน');
+            setText('comp-kpi-junior-avg', 'เฉลี่ย ' + avgJunior + ' คน');
+            setText('comp-kpi-senior', latest.senior + ' คน');
+            setText('comp-kpi-senior-avg', 'เฉลี่ย ' + avgSenior + ' คน');
+            setText('comp-kpi-total', latest.total + ' คน');
+            setText('comp-kpi-total-avg', 'เฉลี่ย ' + avgTotal + ' คน');
+
+            const totalsArr = dataset.map((d) => d.total);
+            const maxVal = totalsArr.length ? Math.max(...totalsArr) : 0;
+            const minVal = totalsArr.length ? Math.min(...totalsArr) : 0;
+            setText('comp-kpi-minmax', maxVal + ' / ' + minVal + ' คน');
+            setText('comp-kpi-minmax-sub', 'สูงสุด ' + maxVal + ' • ต่ำสุด ' + minVal);
+
+            // Trend badge
+            const trendEl = document.getElementById('comp-trend-badge');
+            if (trendEl) {
+                if (!prev) {
+                    trendEl.textContent = 'ข้อมูลเริ่มต้น';
+                    trendEl.className = 'text-base sm:text-lg font-bold text-slate-500 mt-0.5';
+                } else {
+                    const diff = latest.total - prev.total;
+                    const pct = prev.total > 0 ? Math.round((Math.abs(diff) / prev.total) * 100) : 0;
+                    if (diff < 0) {
+                        trendEl.textContent = '▼ ลดลง ' + Math.abs(diff) + ' คน' + (pct ? ' (-' + pct + '%)' : '');
+                        trendEl.className = 'text-base sm:text-lg font-bold text-emerald-600 mt-0.5';
+                    } else if (diff > 0) {
+                        trendEl.textContent = '▲ เพิ่มขึ้น ' + diff + ' คน' + (pct ? ' (+' + pct + '%)' : '');
+                        trendEl.className = 'text-base sm:text-lg font-bold text-rose-600 mt-0.5';
+                    } else {
+                        trendEl.textContent = 'คงที่ (0 คน)';
+                        trendEl.className = 'text-base sm:text-lg font-bold text-slate-600 mt-0.5';
+                    }
+                }
+            }
+
+            // Render Term/Year Chart Canvas
+            renderComparisonChartCanvas(dataset, gradeMeta);
+
+            // Render Term/Year Comparison Table with Per-Grade + ม.ต้น + ม.ปลาย Columns
+            const tbody = document.getElementById('comparison-tbody');
+            if (tbody) {
+                const totalColSpan = 3 + (showJuniorCols ? gradeMeta.juniorGrades.length + 1 : 0) + (showSeniorCols ? gradeMeta.seniorGrades.length + 1 : 0);
+                if (dataset.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="' + totalColSpan + '" class="py-6 text-center text-slate-400">ยังไม่มีข้อมูลสำหรับเปรียบเทียบ</td></tr>';
+                } else {
+                    tbody.innerHTML = dataset.map((row, idx) => {
+                        let diffHtml = '<span class="text-slate-400">-</span>';
+                        if (idx > 0) {
+                            const diff = row.total - dataset[idx - 1].total;
+                            if (diff < 0) {
+                                diffHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">▼ ' + Math.abs(diff) + '</span>';
+                            } else if (diff > 0) {
+                                diffHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">▲ +' + diff + '</span>';
+                            } else {
+                                diffHtml = '<span class="text-slate-400 font-medium">0</span>';
+                            }
+                        }
+
+                        const cells = [
+                            '<td class="py-2.5 px-2.5 whitespace-nowrap"><div class="font-bold text-slate-800">' + escapeHtml(row.label) + '</div><div class="text-[10px] text-slate-400">' + escapeHtml(row.detail) + '</div></td>'
+                        ];
+
+                        if (showJuniorCols) {
+                            gradeMeta.juniorGrades.forEach((lbl) => {
+                                const hasVal = row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl);
+                                cells.push('<td class="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">' + (hasVal ? row.byGrade[lbl] : '-') + '</td>');
+                            });
+                            cells.push('<td class="py-2.5 px-2.5 text-right font-bold bg-sky-50/50 text-sky-700 whitespace-nowrap">' + row.junior + '</td>');
+                        }
+                        if (showSeniorCols) {
+                            gradeMeta.seniorGrades.forEach((lbl) => {
+                                const hasVal = row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl);
+                                cells.push('<td class="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">' + (hasVal ? row.byGrade[lbl] : '-') + '</td>');
+                            });
+                            cells.push('<td class="py-2.5 px-2.5 text-right font-bold bg-purple-50/50 text-purple-700 whitespace-nowrap">' + row.senior + '</td>');
+                        }
+
+                        cells.push('<td class="py-2.5 px-2.5 text-right font-bold theme-text whitespace-nowrap">' + row.total + ' คน</td>');
+                        cells.push('<td class="py-2.5 px-2.5 text-right whitespace-nowrap">' + diffHtml + '</td>');
+
+                        return '<tr class="' + (row.isCurrent ? 'theme-soft-bg/60' : '') + '">' + cells.join('') + '</tr>';
+                    }).join('');
+                }
+            }
+        }
+
+        function renderGradeComparisonView() {
+            const school = getSchoolSummary();
+            const termStr = 'ภาคเรียนที่ ' + (appState.semester || '2') + '/' + (appState.academicYear || '2569');
+            const isJuniorOnly = compareScope === 'junior' || compareScope === 'junior-grades';
+            const isSeniorOnly = compareScope === 'senior' || compareScope === 'senior-grades';
+
+            const filteredGrades = appState.grades.filter((g) => {
+                if (isJuniorOnly) return getGradeGroup(g) === 'junior';
+                if (isSeniorOnly) return getGradeGroup(g) === 'senior';
+                return true;
+            });
+
+            const scopeTitleMap = {
+                all: 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ แต่ละระดับชั้น (แยก ม.ต้น / ม.ปลาย)',
+                'by-grade': 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ แยกแต่ละระดับชั้น (ม.1–ม.6)',
+                total: 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ แต่ละระดับชั้น (ทุกระดับชั้น)',
+                junior: 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ ระดับชั้น ม.ต้น (ม.1–ม.3)',
+                'junior-grades': 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ ระดับชั้น ม.ต้น (ม.1–ม.3)',
+                senior: 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ ระดับชั้น ม.ปลาย (ม.4–ม.6)',
+                'senior-grades': 'กราฟเปรียบเทียบนักเรียน 0, ร, มส, มผ ระดับชั้น ม.ปลาย (ม.4–ม.6)'
+            };
+
+            setText('comp-badge-mode', '🎓 เปรียบเทียบแต่ละระดับชั้น • ' + termStr);
+            setText('comp-poster-title', scopeTitleMap[compareScope] || scopeTitleMap.all);
+            setText('comp-chart-heading', '📊 จำนวนนักเรียนแยกตามระดับชั้น (ม.ต้น สีฟ้า • ม.ปลาย สีม่วง)');
+            setText('comp-chart-hint', 'แสดงข้อมูลล่าสุด ณ ' + (appState.dateText || termStr));
+            setText('comp-footer-date', 'ออกรายงานเมื่อ ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }));
+            setText('comp-period-count', 'ทั้งหมด ' + filteredGrades.length + ' ระดับชั้น');
+
+            const gradeRows = filteredGrades.map((g) => {
+                const st = getGradeStats(g);
+                return {
+                    label: g.label,
+                    group: getGradeGroup(g),
+                    roomCount: st.roomCount,
+                    checkedRooms: st.checkedRooms,
+                    total: st.totalStudents
+                };
+            });
+
+            // Compute percentages & highest/lowest grade
+            const juniorPct = school.allTotal > 0 ? Math.round((school.juniorTotal / school.allTotal) * 100) : 0;
+            const seniorPct = school.allTotal > 0 ? (100 - juniorPct) : 0;
+
+            setText('comp-kpi-junior', school.juniorTotal + ' คน');
+            setText('comp-kpi-junior-avg', 'คิดเป็น ' + juniorPct + '% (' + school.juniorRooms + ' ห้อง)');
+            setText('comp-kpi-senior', school.seniorTotal + ' คน');
+            setText('comp-kpi-senior-avg', 'คิดเป็น ' + seniorPct + '% (' + school.seniorRooms + ' ห้อง)');
+            setText('comp-kpi-total', school.allTotal + ' คน');
+            setText('comp-kpi-total-avg', 'ทั้งหมด ' + school.allRooms + ' ห้องเรียน');
+
+            const sortedByCount = gradeRows.slice().sort((a, b) => b.total - a.total);
+            const highest = sortedByCount[0];
+            const lowest = sortedByCount[sortedByCount.length - 1];
+            if (highest) {
+                setText('comp-kpi-minmax', highest.label + ' (' + highest.total + ' คน)');
+                setText('comp-kpi-minmax-sub', 'ต่ำสุด: ' + lowest.label + ' (' + lowest.total + ' คน)');
+            } else {
+                setText('comp-kpi-minmax', '-');
+                setText('comp-kpi-minmax-sub', 'ไม่มีข้อมูล');
+            }
+
+            const trendEl = document.getElementById('comp-trend-badge');
+            if (trendEl) {
+                trendEl.textContent = 'ม.ต้น ' + juniorPct + '% : ม.ปลาย ' + seniorPct + '%';
+                trendEl.className = 'text-sm sm:text-base font-bold theme-text mt-0.5';
+            }
+
+            // Update Doughnut stats
+            setText('comp-donut-junior', school.juniorTotal + ' คน');
+            setText('comp-donut-junior-pct', juniorPct + '%');
+            setText('comp-donut-senior', school.seniorTotal + ' คน');
+            setText('comp-donut-senior-pct', seniorPct + '%');
+
+            // Render Main Grade Chart
+            const canvas = document.getElementById('comparison-chart-canvas');
+            if (canvas && typeof Chart !== 'undefined') {
+                if (comparisonChartInstance) {
+                    comparisonChartInstance.destroy();
+                    comparisonChartInstance = null;
+                }
+
+                const labels = gradeRows.map((r) => r.label);
+                const juniorData = gradeRows.map((r) => (r.group === 'junior' ? r.total : null));
+                const seniorData = gradeRows.map((r) => (r.group === 'senior' ? r.total : null));
+
+                const datasets = [];
+                if (compareChartType === 'bar') {
+                    if (!isSeniorOnly) {
+                        datasets.push({
+                            label: 'ระดับ ม.ต้น (ม.1–ม.3)',
+                            data: juniorData,
+                            backgroundColor: 'rgba(14, 165, 233, 0.85)',
+                            borderColor: '#0284c7',
+                            borderWidth: 2,
+                            borderRadius: 10
+                        });
+                    }
+                    if (!isJuniorOnly) {
+                        datasets.push({
+                            label: 'ระดับ ม.ปลาย (ม.4–ม.6)',
+                            data: seniorData,
+                            backgroundColor: 'rgba(168, 85, 247, 0.85)',
+                            borderColor: '#9333ea',
+                            borderWidth: 2,
+                            borderRadius: 10
+                        });
+                    }
+                } else {
+                    const styleVar = getComputedStyle(document.documentElement);
+                    const primaryColor = (styleVar.getPropertyValue('--primary-from') || '#ec4899').trim();
+                    datasets.push({
+                        label: 'จำนวนนักเรียนแต่ละระดับชั้น',
+                        data: gradeRows.map((r) => r.total),
+                        backgroundColor: 'rgba(236, 72, 153, 0.14)',
+                        borderColor: primaryColor,
+                        pointBackgroundColor: gradeRows.map((r) => (r.group === 'junior' ? '#0284c7' : '#9333ea')),
+                        pointRadius: 6,
+                        borderWidth: 3,
+                        tension: 0.3,
+                        fill: true
+                    });
+                }
+
+                comparisonChartInstance = new Chart(canvas.getContext('2d'), {
+                    type: compareChartType,
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 400 },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: { font: { family: 'Prompt, sans-serif', size: 12, weight: '600' }, usePointStyle: true }
+                            },
+                            tooltip: {
+                                titleFont: { family: 'Prompt, sans-serif', size: 13 },
+                                bodyFont: { family: 'Prompt, sans-serif', size: 12 },
+                                callbacks: { label: (ctx) => ' ' + ctx.dataset.label + ': ' + (ctx.parsed.y || 0) + ' คน' }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                stacked: compareChartType === 'bar',
+                                ticks: { font: { family: 'Prompt, sans-serif', size: 12, weight: '600' } },
+                                grid: { display: false }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, font: { family: 'Prompt, sans-serif', size: 11 }, callback: (v) => v + ' คน' },
+                                grid: { color: 'rgba(148, 163, 184, 0.15)' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Render Secondary Doughnut Chart (ม.ต้น vs ม.ปลาย)
+            const donutCanvas = document.getElementById('junior-senior-chart-canvas');
+            if (donutCanvas && typeof Chart !== 'undefined') {
+                if (juniorSeniorChartInstance) {
+                    juniorSeniorChartInstance.destroy();
+                    juniorSeniorChartInstance = null;
+                }
+                juniorSeniorChartInstance = new Chart(donutCanvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['ระดับ ม.ต้น (ม.1–ม.3)', 'ระดับ ม.ปลาย (ม.4–ม.6)'],
+                        datasets: [{
+                            data: [school.juniorTotal, school.seniorTotal],
+                            backgroundColor: ['rgba(14, 165, 233, 0.85)', 'rgba(168, 85, 247, 0.85)'],
+                            borderColor: ['#ffffff', '#ffffff'],
+                            borderWidth: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                bodyFont: { family: 'Prompt, sans-serif', size: 12 },
+                                callbacks: { label: (ctx) => ' ' + ctx.label + ': ' + ctx.parsed + ' คน' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Update Table Header & Body for Per-Grade Mode
+            const thead = document.getElementById('comparison-thead');
+            if (thead) {
+                thead.innerHTML = `
+                    <tr class="theme-soft-bg text-slate-700">
+                        <th class="py-2.5 px-3">ระดับชั้น</th>
+                        <th class="py-2.5 px-3">ช่วงชั้น</th>
+                        <th class="py-2.5 px-3 text-center">จำนวนห้อง</th>
+                        <th class="py-2.5 px-3 text-center">แจ้งครูแล้ว</th>
+                        <th class="py-2.5 px-3 text-right">จำนวนนักเรียน</th>
+                        <th class="py-2.5 px-3 text-right">สัดส่วน</th>
+                    </tr>
+                `;
+            }
+
+            const tbody = document.getElementById('comparison-tbody');
+            if (tbody) {
+                const denom = isJuniorOnly ? school.juniorTotal : (isSeniorOnly ? school.seniorTotal : school.allTotal);
+                const rowsHtml = gradeRows.map((r) => {
+                    const pct = denom > 0 ? ((r.total / denom) * 100).toFixed(1) : '0.0';
+                    const badge = r.group === 'junior'
+                        ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">📘 ม.ต้น</span>'
+                        : '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-semibold">📕 ม.ปลาย</span>';
+                    return `
+                        <tr>
+                            <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(r.label)}</td>
+                            <td class="py-2.5 px-3">${badge}</td>
+                            <td class="py-2.5 px-3 text-center text-slate-600">${r.roomCount} ห้อง</td>
+                            <td class="py-2.5 px-3 text-center text-emerald-600 font-medium">${r.checkedRooms}/${r.roomCount}</td>
+                            <td class="py-2.5 px-3 text-right font-bold ${r.group === 'junior' ? 'text-sky-600' : 'text-purple-600'}">${r.total} คน</td>
+                            <td class="py-2.5 px-3 text-right text-slate-500 font-medium">${pct}%</td>
+                        </tr>
+                    `;
+                });
+
+                if (!isSeniorOnly) {
+                    rowsHtml.push(`
+                        <tr class="bg-sky-50/70 font-bold text-sky-800">
+                            <td class="py-2.5 px-3" colspan="2">รวมระดับ ม.ต้น (ม.1–ม.3)</td>
+                            <td class="py-2.5 px-3 text-center">${school.juniorRooms} ห้อง</td>
+                            <td class="py-2.5 px-3 text-center">-</td>
+                            <td class="py-2.5 px-3 text-right">${school.juniorTotal} คน</td>
+                            <td class="py-2.5 px-3 text-right">${juniorPct}%</td>
+                        </tr>
+                    `);
+                }
+                if (!isJuniorOnly) {
+                    rowsHtml.push(`
+                        <tr class="bg-purple-50/70 font-bold text-purple-800">
+                            <td class="py-2.5 px-3" colspan="2">รวมระดับ ม.ปลาย (ม.4–ม.6)</td>
+                            <td class="py-2.5 px-3 text-center">${school.seniorRooms} ห้อง</td>
+                            <td class="py-2.5 px-3 text-center">-</td>
+                            <td class="py-2.5 px-3 text-right">${school.seniorTotal} คน</td>
+                            <td class="py-2.5 px-3 text-right">${seniorPct}%</td>
+                        </tr>
+                    `);
+                }
+                if (!isJuniorOnly && !isSeniorOnly) {
+                    rowsHtml.push(`
+                        <tr class="theme-soft-bg font-bold theme-text">
+                            <td class="py-2.5 px-3" colspan="2">รวมทั้งโรงเรียน (ทุก ม.)</td>
+                            <td class="py-2.5 px-3 text-center">${school.allRooms} ห้อง</td>
+                            <td class="py-2.5 px-3 text-center">-</td>
+                            <td class="py-2.5 px-3 text-right">${school.allTotal} คน</td>
+                            <td class="py-2.5 px-3 text-right">100%</td>
+                        </tr>
+                    `);
+                }
+
+                tbody.innerHTML = rowsHtml.join('');
+            }
+        }
+
+        function renderComparisonChartCanvas(dataset, gradeMeta) {
+            const canvas = document.getElementById('comparison-chart-canvas');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            if (comparisonChartInstance) {
+                comparisonChartInstance.destroy();
+                comparisonChartInstance = null;
+            }
+
+            const labels = dataset.map((d) => d.label);
+            const datasets = [];
+            const meta = gradeMeta || getOrderedGradeMeta(dataset);
+
+            const styleVar = getComputedStyle(document.documentElement);
+            const primaryColor = (styleVar.getPropertyValue('--primary-from') || '#ec4899').trim();
+
+            const juniorPalette = ['#38bdf8', '#0ea5e9', '#0284c7', '#06b6d4', '#14b8a6'];
+            const seniorPalette = ['#c084fc', '#a855f7', '#ec4899', '#f43f5e', '#f97316'];
+
+            if (compareScope === 'by-grade' || compareScope === 'junior-grades' || compareScope === 'senior-grades') {
+                if (compareScope !== 'senior-grades') {
+                    meta.juniorGrades.forEach((lbl, idx) => {
+                        const color = juniorPalette[idx % juniorPalette.length];
+                        datasets.push({
+                            label: lbl + ' (ม.ต้น)',
+                            data: dataset.map((d) => (d.byGrade && d.byGrade[lbl] != null ? d.byGrade[lbl] : 0)),
+                            backgroundColor: compareChartType === 'bar' ? color : color + '22',
+                            borderColor: color,
+                            borderWidth: 2,
+                            borderRadius: 6,
+                            tension: 0.3,
+                            fill: false
+                        });
+                    });
+                }
+                if (compareScope !== 'junior-grades') {
+                    meta.seniorGrades.forEach((lbl, idx) => {
+                        const color = seniorPalette[idx % seniorPalette.length];
+                        datasets.push({
+                            label: lbl + ' (ม.ปลาย)',
+                            data: dataset.map((d) => (d.byGrade && d.byGrade[lbl] != null ? d.byGrade[lbl] : 0)),
+                            backgroundColor: compareChartType === 'bar' ? color : color + '22',
+                            borderColor: color,
+                            borderWidth: 2,
+                            borderRadius: 6,
+                            tension: 0.3,
+                            fill: false
+                        });
+                    });
+                }
+            } else {
+                if (compareScope === 'all' || compareScope === 'junior') {
+                    datasets.push({
+                        label: 'ม.ต้น (ม.1–ม.3)',
+                        data: dataset.map((d) => d.junior),
+                        backgroundColor: compareChartType === 'bar' ? 'rgba(14, 165, 233, 0.8)' : 'rgba(14, 165, 233, 0.15)',
+                        borderColor: '#0284c7',
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        tension: 0.32,
+                        fill: compareChartType === 'line'
+                    });
+                }
+
+                if (compareScope === 'all' || compareScope === 'senior') {
+                    datasets.push({
+                        label: 'ม.ปลาย (ม.4–ม.6)',
+                        data: dataset.map((d) => d.senior),
+                        backgroundColor: compareChartType === 'bar' ? 'rgba(168, 85, 247, 0.8)' : 'rgba(168, 85, 247, 0.15)',
+                        borderColor: '#9333ea',
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        tension: 0.32,
+                        fill: compareChartType === 'line'
+                    });
+                }
+
+                if (compareScope === 'all' || compareScope === 'total') {
+                    datasets.push({
+                        label: 'รวมทุก ม. (ทั้งโรงเรียน)',
+                        data: dataset.map((d) => d.total),
+                        backgroundColor: compareChartType === 'bar' ? primaryColor : 'rgba(236, 72, 153, 0.14)',
+                        borderColor: primaryColor,
+                        borderWidth: 3,
+                        borderRadius: 8,
+                        tension: 0.32,
+                        fill: compareChartType === 'line'
+                    });
+                }
+            }
+
+            comparisonChartInstance = new Chart(canvas.getContext('2d'), {
+                type: compareChartType,
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 400 },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: { family: 'Prompt, sans-serif', size: 12, weight: '600' },
+                                usePointStyle: true,
+                                padding: 14
+                            }
+                        },
+                        tooltip: {
+                            titleFont: { family: 'Prompt, sans-serif', size: 13 },
+                            bodyFont: { family: 'Prompt, sans-serif', size: 12 },
+                            callbacks: {
+                                label: (ctx) => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y + ' คน'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { font: { family: 'Prompt, sans-serif', size: 11 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0,
+                                font: { family: 'Prompt, sans-serif', size: 11 },
+                                callback: (v) => v + ' คน'
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.15)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function downloadComparisonPoster() {
+            const nameMap = {
+                grade: 'กราฟเปรียบเทียบแต่ละระดับชั้น_',
+                term: 'กราฟเปรียบเทียบรายเทอม_',
+                year: 'กราฟเปรียบเทียบรายปีการศึกษา_'
+            };
+            const namePrefix = nameMap[compareMode] || 'กราฟเปรียบเทียบ_';
+            captureElementAsPng('comparison-poster-area', namePrefix + appState.academicYear + '.png');
+        }
+
+        function exportComparisonCSV(mode) {
+            if (mode === 'grade') {
+                const school = getSchoolSummary();
+                const termStr = 'ภาคเรียนที่ ' + appState.semester + '/' + appState.academicYear;
+                const rows = [
+                    ['ช่วงชั้น', 'ระดับชั้น', 'จำนวนห้อง', 'แจ้งครูแล้ว (ห้อง)', 'จำนวนนักเรียน (คน)', 'สัดส่วน (%)', 'ภาคเรียน/ปีการศึกษา', 'วันที่ข้อมูล']
+                ];
+                appState.grades.forEach((g) => {
+                    const st = getGradeStats(g);
+                    const grp = getGradeGroup(g) === 'junior' ? 'ม.ต้น' : 'ม.ปลาย';
+                    const pct = school.allTotal > 0 ? ((st.totalStudents / school.allTotal) * 100).toFixed(1) + '%' : '0.0%';
+                    rows.push([grp, g.label, st.roomCount, st.checkedRooms, st.totalStudents, pct, termStr, appState.dateText]);
+                });
+                const jPct = school.allTotal > 0 ? ((school.juniorTotal / school.allTotal) * 100).toFixed(1) + '%' : '0.0%';
+                const sPct = school.allTotal > 0 ? ((school.seniorTotal / school.allTotal) * 100).toFixed(1) + '%' : '0.0%';
+                rows.push(['สรุปรวม', 'รวมระดับ ม.ต้น (ม.1–ม.3)', school.juniorRooms, '-', school.juniorTotal, jPct, termStr, appState.dateText]);
+                rows.push(['สรุปรวม', 'รวมระดับ ม.ปลาย (ม.4–ม.6)', school.seniorRooms, '-', school.seniorTotal, sPct, termStr, appState.dateText]);
+                rows.push(['สรุปรวม', 'รวมทั้งโรงเรียน (ทุก ม.)', school.allRooms, '-', school.allTotal, '100.0%', termStr, appState.dateText]);
+
+                const csvContent = '\uFEFF' + rows.map((r) => r.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'เปรียบเทียบแต่ละระดับชั้น_' + appState.semester + '_' + appState.academicYear + '.csv';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('ส่งออกไฟล์ Excel (CSV) เปรียบเทียบแต่ละระดับชั้นแล้ว', '📥');
+                return;
+            }
+
+            const dataset = buildComparisonDataset(mode);
+            const gradeMeta = getOrderedGradeMeta(dataset);
+            const titleLabel = mode === 'term' ? 'ภาคเรียน' : 'ปีการศึกษา';
+
+            const headers = [titleLabel, 'รายละเอียด'];
+            gradeMeta.juniorGrades.forEach((lbl) => headers.push(lbl + ' (คน)'));
+            headers.push('รวม ม.ต้น (คน)');
+            gradeMeta.seniorGrades.forEach((lbl) => headers.push(lbl + ' (คน)'));
+            headers.push('รวม ม.ปลาย (คน)');
+            headers.push('รวมทุก ม. (คน)');
+            headers.push('เปลี่ยนแปลงจากช่วงก่อนหน้า (คน)');
+
+            const rows = [headers];
+
+            dataset.forEach((row, idx) => {
+                const diff = idx > 0 ? (row.total - dataset[idx - 1].total) : 0;
+                const diffStr = idx === 0 ? '-' : (diff > 0 ? '+' + diff : String(diff));
+                const r = [row.label, row.detail];
+                gradeMeta.juniorGrades.forEach((lbl) => {
+                    const hasVal = row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl);
+                    r.push(hasVal ? row.byGrade[lbl] : '-');
+                });
+                r.push(row.junior);
+                gradeMeta.seniorGrades.forEach((lbl) => {
+                    const hasVal = row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl);
+                    r.push(hasVal ? row.byGrade[lbl] : '-');
+                });
+                r.push(row.senior);
+                r.push(row.total);
+                r.push(diffStr);
+                rows.push(r);
+            });
+
+            const csvContent = '\uFEFF' + rows.map((r) => r.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (mode === 'term' ? 'เปรียบเทียบรายเทอม_แยกมอ_' : 'เปรียบเทียบรายปีการศึกษา_แยกมอ_') + appState.academicYear + '.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ Excel (CSV) แยกแต่ละ ม. และ ม.ต้น/ม.ปลาย แล้ว', '📥');
+        }
+
+        function copyComparisonLineMessage() {
+            if (compareMode === 'grade') {
+                const school = getSchoolSummary();
+                const jPct = school.allTotal > 0 ? Math.round((school.juniorTotal / school.allTotal) * 100) : 0;
+                const sPct = school.allTotal > 0 ? (100 - jPct) : 0;
+                const juniorGrades = appState.grades.filter((g) => getGradeGroup(g) === 'junior');
+                const seniorGrades = appState.grades.filter((g) => getGradeGroup(g) === 'senior');
+
+                const lines = [
+                    '🎓 สรุปเปรียบเทียบนักเรียน 0, ร, มส, มผ แต่ละระดับชั้น',
+                    '🗓️ ภาคเรียนที่ ' + appState.semester + '/' + appState.academicYear + ' • ' + appState.dateText,
+                    '🏫 งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ',
+                    '━━━━━━━━━━━━━━',
+                    '📘 ระดับ ม.ต้น รวม ' + school.juniorTotal + ' คน (' + jPct + '%)'
+                ];
+                juniorGrades.forEach((g) => {
+                    const st = getGradeStats(g);
+                    lines.push('  • ' + g.label + ' : ' + st.totalStudents + ' คน (' + st.roomCount + ' ห้อง)');
+                });
+                lines.push('📕 ระดับ ม.ปลาย รวม ' + school.seniorTotal + ' คน (' + sPct + '%)');
+                seniorGrades.forEach((g) => {
+                    const st = getGradeStats(g);
+                    lines.push('  • ' + g.label + ' : ' + st.totalStudents + ' คน (' + st.roomCount + ' ห้อง)');
+                });
+                lines.push('━━━━━━━━━━━━━━');
+                lines.push('🌟 รวมทั้งโรงเรียน ' + school.allTotal + ' คน (' + school.allRooms + ' ห้อง)');
+                copyTextToClipboard(lines.join('\n'), 'คัดลอกสรุปเปรียบเทียบแต่ละ ม. ส่ง LINE แล้ว');
+                return;
+            }
+
+            const dataset = buildComparisonDataset(compareMode);
+            const gradeMeta = getOrderedGradeMeta(dataset);
+            const heading = compareMode === 'term'
+                ? '📊 สรุปเปรียบเทียบนักเรียน 0, ร, มส, มผ รายภาคเรียน (แยก ม.ต้น/ม.ปลาย และแต่ละ ม.)'
+                : '🗓️ สรุปเปรียบเทียบนักเรียน 0, ร, มส, มผ รายปีการศึกษา (แยก ม.ต้น/ม.ปลาย และแต่ละ ม.)';
+
+            const lines = [
+                heading,
+                '🏫 งานวัดผลและประเมินผล โรงเรียนห้องสอนศึกษา ในพระอุปถัมภ์ฯ',
+                '━━━━━━━━━━━━━━'
+            ];
+
+            dataset.forEach((row, idx) => {
+                let trend = '';
+                if (idx > 0) {
+                    const diff = row.total - dataset[idx - 1].total;
+                    if (diff < 0) trend = ' (ลดลง ' + Math.abs(diff) + ' คน)';
+                    else if (diff > 0) trend = ' (เพิ่มขึ้น ' + diff + ' คน)';
+                    else trend = ' (คงที่)';
+                }
+                lines.push('📌 ' + row.label + ' : รวม ' + row.total + ' คน' + trend);
+
+                const jParts = gradeMeta.juniorGrades
+                    .filter((lbl) => row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl))
+                    .map((lbl) => lbl + ':' + row.byGrade[lbl]);
+                const sParts = gradeMeta.seniorGrades
+                    .filter((lbl) => row.byGrade && Object.prototype.hasOwnProperty.call(row.byGrade, lbl))
+                    .map((lbl) => lbl + ':' + row.byGrade[lbl]);
+
+                lines.push('  📘 ม.ต้น ' + row.junior + ' คน' + (jParts.length ? ' (' + jParts.join(', ') + ')' : ''));
+                lines.push('  📕 ม.ปลาย ' + row.senior + ' คน' + (sParts.length ? ' (' + sParts.join(', ') + ')' : ''));
+            });
+
+            lines.push('━━━━━━━━━━━━━━');
+            copyTextToClipboard(lines.join('\n'), 'คัดลอกสรุปเปรียบเทียบแยก ม. ส่ง LINE แล้ว');
+        }
+
+        function openHistoryEntryModal() {
+            if (!isAdmin) return;
+            const curYr = parseInt(appState.academicYear, 10) || 2569;
+            document.getElementById('hist-semester').value = '1';
+            document.getElementById('hist-year').value = String(curYr - 1);
+            ['hist-m1', 'hist-m2', 'hist-m3', 'hist-m4', 'hist-m5', 'hist-m6'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.value = '0';
+            });
+            document.getElementById('hist-junior').value = '0';
+            document.getElementById('hist-senior').value = '0';
+            document.getElementById('hist-date').value = '';
+            openModal('history-entry-modal');
+        }
+
+        function syncHistoryTotalsFromGrades() {
+            const m1 = Math.max(0, parseInt(document.getElementById('hist-m1').value, 10) || 0);
+            const m2 = Math.max(0, parseInt(document.getElementById('hist-m2').value, 10) || 0);
+            const m3 = Math.max(0, parseInt(document.getElementById('hist-m3').value, 10) || 0);
+            const m4 = Math.max(0, parseInt(document.getElementById('hist-m4').value, 10) || 0);
+            const m5 = Math.max(0, parseInt(document.getElementById('hist-m5').value, 10) || 0);
+            const m6 = Math.max(0, parseInt(document.getElementById('hist-m6').value, 10) || 0);
+            document.getElementById('hist-junior').value = String(m1 + m2 + m3);
+            document.getElementById('hist-senior').value = String(m4 + m5 + m6);
+        }
+
+        function saveHistoryEntry(event) {
+            event.preventDefault();
+            if (!isAdmin) return;
+            const semester = document.getElementById('hist-semester').value;
+            const academicYear = (document.getElementById('hist-year').value || '').trim();
+            const m1 = Math.max(0, parseInt(document.getElementById('hist-m1').value, 10) || 0);
+            const m2 = Math.max(0, parseInt(document.getElementById('hist-m2').value, 10) || 0);
+            const m3 = Math.max(0, parseInt(document.getElementById('hist-m3').value, 10) || 0);
+            const m4 = Math.max(0, parseInt(document.getElementById('hist-m4').value, 10) || 0);
+            const m5 = Math.max(0, parseInt(document.getElementById('hist-m5').value, 10) || 0);
+            const m6 = Math.max(0, parseInt(document.getElementById('hist-m6').value, 10) || 0);
+            const juniorTotal = Math.max(0, parseInt(document.getElementById('hist-junior').value, 10) || 0);
+            const seniorTotal = Math.max(0, parseInt(document.getElementById('hist-senior').value, 10) || 0);
+            const dateText = (document.getElementById('hist-date').value || '').trim() || ('สรุปภาคเรียนที่ ' + semester + '/' + academicYear);
+
+            if (!academicYear) return;
+
+            const hasGradeBreakdown = (m1 + m2 + m3 + m4 + m5 + m6) > 0;
+            const snapshot = {
+                id: 'hist_' + Date.now(),
+                savedAt: new Date().toLocaleString('th-TH'),
+                semester,
+                academicYear,
+                weekLabel: 'สรุปภาคเรียน',
+                dateText,
+                juniorTotal,
+                seniorTotal,
+                totalStudents: juniorTotal + seniorTotal,
+                byGrade: hasGradeBreakdown ? { 'ม.1': m1, 'ม.2': m2, 'ม.3': m3, 'ม.4': m4, 'ม.5': m5, 'ม.6': m6 } : null,
+                data: null
+            };
+
+            const list = loadArchives();
+            list.unshift(snapshot);
+            saveArchives(list, snapshot);
+            closeModal('history-entry-modal');
+            renderComparisonView();
+            showToast('เพิ่มข้อมูลเทอม ' + semester + '/' + academicYear + ' เข้ากราฟเปรียบเทียบแล้ว', '📈');
         }
 
         function exportJsonBackup() {
